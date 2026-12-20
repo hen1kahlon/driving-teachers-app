@@ -1,0 +1,138 @@
+{
+  "fuel-receipt-FAKE.jpg": [
+    {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "דלק הדוגמה בע\"מ",
+      "vendor_business_id": "000000034",
+      "date": "2026-11-14",
+      "time": "07:42",
+      "total_amount": 299.84,
+      "vat_amount": 45.74,
+      "invoice_number": "58213",
+      "transaction_number": "771204",
+      "category": "fuel",
+      "vehicle_number": "00-000-01"
+    }
+  ],
+  "fuel-receipt-again-FAKE.jpg": [
+    {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "דלק הדוגמה בע\"מ",
+      "vendor_business_id": "000000034",
+      "date": "2026-11-14",
+      "time": "07:42",
+      "total_amount": 299.84,
+      "vat_amount": 45.74,
+      "invoice_number": "58213",
+      "transaction_number": "771204",
+      "category": "fuel",
+      "vehicle_number": "00-000-01",
+      "duplicate_of": "fuel-receipt-FAKE.jpg#1"
+    }
+  ],
+  "camscanner-batch-FAKE.pdf": [
+    {
+      "document_type": "tax_invoice",
+      "vendor_name": "מוסך הדוגמה בע\"מ",
+      "vendor_business_id": "000000042",
+      "date": "2026-11-20",
+      "time": null,
+      "total_amount": 708.0,
+      "vat_amount": 108.0,
+      "amount_before_vat": 600.0,
+      "invoice_number": "10234",
+      "transaction_number": null,
+      "category": "parts",
+      "vehicle_number": null,
+      "customer_business_ids": [
+        "000000018"
+      ]
+    },
+    {
+      "document_type": "receipt",
+      "vendor_name": "ביטוח לדוגמה בע\"מ",
+      "vendor_business_id": "000000059",
+      "date": "2026-11-03",
+      "time": null,
+      "total_amount": 1250.0,
+      "vat_amount": 0,
+      "invoice_number": "2026-5517",
+      "transaction_number": null,
+      "category": "insurance",
+      "vehicle_number": "00-000-01",
+      "customer_business_ids": [
+        "000000018"
+      ]
+    },
+    {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "חלפים לדוגמה",
+      "vendor_business_id": "000000067",
+      "date": "2026-12-02",
+      "time": "16:05",
+      "total_amount": 159.0,
+      "vat_amount": 24.25,
+      "invoice_number": "88412",
+      "transaction_number": null,
+      "category": "parts",
+      "vehicle_number": null
+    },
+    {
+      "readable": false
+    }
+  ],
+  "supplier-invoice-screenshot-FAKE.png": [
+    {
+      "document_type": "tax_invoice",
+      "vendor_name": "מוסך הדוגמה בע\"מ",
+      "vendor_business_id": "000000042",
+      "date": "2026-11-20",
+      "time": null,
+      "total_amount": 708.0,
+      "vat_amount": 108.0,
+      "amount_before_vat": 600.0,
+      "invoice_number": "10234",
+      "transaction_number": null,
+      "category": "parts",
+      "vehicle_number": null,
+      "customer_business_ids": [
+        "000000018"
+      ],
+      "duplicate_of": "camscanner-batch-FAKE.pdf#1"
+    }
+  ],
+  "receipts-FAKE.zip": [
+    {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "שטיפת רכב הבדיה",
+      "vendor_business_id": "000000075",
+      "date": "2026-12-08",
+      "time": "11:20",
+      "total_amount": 60.0,
+      "vat_amount": 9.15,
+      "invoice_number": "3307",
+      "transaction_number": null,
+      "category": "other",
+      "vehicle_number": null,
+      "entry": "car-wash-FAKE.jpg"
+    },
+    {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "דלק הדוגמה בע\"מ",
+      "vendor_business_id": "000000034",
+      "date": "2026-12-05",
+      "time": "19:15",
+      "total_amount": 261.7,
+      "vat_amount": 39.92,
+      "invoice_number": "60177",
+      "transaction_number": "772840",
+      "category": "fuel",
+      "vehicle_number": "00-000-01",
+      "entry": "fuel-december-FAKE.jpg"
+    },
+    {
+      "entry": "fuel-receipt-FAKE.jpg",
+      "same_bytes_as": "fuel-receipt-FAKE.jpg#1"
+    }
+  ]
+}
