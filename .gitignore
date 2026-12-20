@@ -15,3 +15,13 @@ private/
 *.pdf
 # Exception: invented sample reports used by tests (no real people).
 !tests/fixtures/*.pdf
+!tests/fixtures/expenses/*-FAKE.pdf
+# Photos of receipts and archives: real ones never go into git.
+*.jpg
+*.jpeg
+*.heic
+*.heif
+*.zip
+# Exception: invented expense samples (names end with -FAKE).
+!tests/fixtures/expenses/*-FAKE.jpg
+!tests/fixtures/expenses/*-FAKE.zip

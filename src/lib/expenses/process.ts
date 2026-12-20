@@ -1,0 +1,204 @@
+import "server-only";
+import { decryptBytes, decryptWithKey, encryptWithKey } from "@/lib/crypto/envelope";
+import { logEvent } from "@/lib/log";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getOrCreateDataKey } from "@/lib/teacher-secrets";
+import { evaluatePage } from "./checks";
+import { isPossibleDuplicate, type DupFields } from "./duplicates";
+import { BUCKET } from "./ingest";
+import { getOcrSetup } from "./ocr/provider";
+import type { Extraction } from "./ocr/schema";
+
+const STALE_MS = 3 * 60 * 1000;
+const money = (agorot: number | null) => (agorot === null ? null : (agorot / 100).toFixed(2));
+
+export type ProcessResult = {
+  processed: number;
+  remaining: number;
+  capReached: boolean;
+  notConfigured: boolean;
+  failed: boolean;
+};
+
+type Key = Buffer;
+const encField = (key: Key, teacherId: string, pageId: string, field: string, value: string | null) =>
+  value ? encryptWithKey(key, value.slice(0, 200), { teacherId, field: `expense_${field}:${pageId}` }) : null;
+export const decField = (key: Key, teacherId: string, pageId: string, field: string, value: string | null) =>
+  value ? decryptWithKey(key, value, { teacherId, field: `expense_${field}:${pageId}` }) : null;
+
+async function countWaiting(teacherId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("expense_pages")
+    .select("id", { count: "exact", head: true })
+    .eq("teacher_id", teacherId)
+    .in("status", ["pending", "processing"]);
+  return count ?? 0;
+}
+
+/**
+ * Reads waiting pages of the signed-in teacher, a few at a time. The phone
+ * calls this again while pages remain, so no background job is needed and a
+ * closed app simply resumes next time.
+ */
+export async function processPendingPages(
+  teacherId: string,
+  opts: { maxPages?: number; budgetMs?: number; realTeachersOpen: boolean },
+): Promise<ProcessResult> {
+  const started = Date.now();
+  const result: ProcessResult = { processed: 0, remaining: 0, capReached: false, notConfigured: false, failed: false };
+  const setup = getOcrSetup(opts.realTeachersOpen);
+  if (!setup.provider) {
+    result.notConfigured = true;
+    result.remaining = await countWaiting(teacherId);
+    return result;
+  }
+  const supabase = await createClient();
+  const svc = createServiceClient();
+  const key = await getOrCreateDataKey(teacherId);
+
+  const { data: profile } = await supabase.from("teacher_profiles").select("national_id_enc").eq("user_id", teacherId).maybeSingle();
+  const teacherNationalId = profile?.national_id_enc
+    ? decryptWithKey(key, profile.national_id_enc, { teacherId, field: "national_id" })
+    : undefined;
+
+  while (result.processed < (opts.maxPages ?? 3) && Date.now() - started < (opts.budgetMs ?? 20_000)) {
+    // Claim the next waiting page (or one stuck in "processing" for too long).
+    const staleBefore = new Date(Date.now() - STALE_MS).toISOString();
+    const { data: next } = await supabase
+      .from("expense_pages")
+      .select("id, status, processing_started_at, image_path, created_at, upload_id")
+      .eq("teacher_id", teacherId)
+      .or(`status.eq.pending,and(status.eq.processing,processing_started_at.lt."${staleBefore}")`)
+      .order("created_at", { ascending: true })
+      .order("page_index", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (!next) break;
+    let claim = supabase
+      .from("expense_pages")
+      .update({ status: "processing", processing_started_at: new Date().toISOString() })
+      .eq("id", next.id)
+      .eq("status", next.status);
+    if (next.processing_started_at) claim = claim.eq("processing_started_at", next.processing_started_at);
+    const { data: claimed } = await claim.select("id").maybeSingle();
+    if (!claimed) continue; // another tab took it
+
+    const release = () => supabase.from("expense_pages").update({ status: "pending", processing_started_at: null }).eq("id", next.id);
+
+    // Monthly cap: reserve before anything is sent.
+    const { data: used, error: capErr } = await supabase.rpc("reserve_ocr_page");
+    if (capErr || used === -1 || used === null) {
+      await release();
+      result.capReached = !capErr;
+      result.failed = Boolean(capErr);
+      break;
+    }
+
+    let read: Extraction | null = null;
+    let model = setup.provider.name;
+    try {
+      const { data: blob, error } = await svc.storage.from(BUCKET).download(next.image_path);
+      if (error || !blob) throw new Error("storage_failed");
+      const jpeg = decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: `expense_page:${next.id}` });
+      const outcome = await setup.provider.extract(jpeg);
+      model = outcome.model;
+      read = outcome.kind === "read" ? outcome.data : null;
+    } catch (e) {
+      await release();
+      logEvent({ event: "expense.ocr", status: "failed", code: e instanceof Error ? e.name : "unknown" });
+      result.failed = true;
+      break;
+    }
+
+    const { data: upload } = await supabase.from("expense_uploads").select("created_at").eq("id", next.upload_id).single();
+    const verdict = evaluatePage(read, {
+      uploadedAt: new Date(upload?.created_at ?? next.created_at),
+      now: new Date(),
+      teacherNationalId,
+    });
+
+    let status: string = verdict.status;
+    let duplicateOf: string | null = null;
+    const flags = [...verdict.flags];
+    if (verdict.status === "accepted" && read) {
+      duplicateOf = await findPossibleDuplicate(teacherId, key, next.id, {
+        date: verdict.docDate,
+        time: verdict.docTime,
+        totalAgorot: verdict.totalAgorot,
+        vendorName: read.vendor_name,
+        vendorBusinessId: read.vendor_business_id,
+        invoiceNumber: read.invoice_number,
+        transactionNumber: read.transaction_number,
+      });
+      if (duplicateOf) {
+        status = "possible_duplicate";
+        flags.push("possible_duplicate");
+      }
+    }
+
+    const enc = (field: string, value: string | null | undefined) => encField(key, teacherId, next.id, field, value ?? null);
+    const { error: updErr } = await supabase
+      .from("expense_pages")
+      .update({
+        status,
+        processing_started_at: null,
+        ocr_model: model,
+        ocr_at: new Date().toISOString(),
+        document_type: read?.document_type ?? null,
+        category: read?.category ?? null,
+        doc_date: verdict.docDate,
+        doc_time: verdict.docTime,
+        month: verdict.month,
+        total_amount: money(verdict.totalAgorot),
+        vat_amount: money(verdict.vatAgorot),
+        vendor_name_enc: enc("vendor", read?.vendor_name),
+        vendor_business_id_enc: enc("vendor_id", read?.vendor_business_id),
+        invoice_number_enc: enc("invoice", read?.invoice_number),
+        transaction_number_enc: enc("txn", read?.transaction_number),
+        vehicle_number_enc: enc("vehicle", read?.vehicle_number),
+        flags,
+        duplicate_of: duplicateOf,
+      })
+      .eq("id", next.id);
+    if (updErr) {
+      await release();
+      logEvent({ event: "expense.ocr", status: "db_failed", code: updErr.code });
+      result.failed = true;
+      break;
+    }
+    logEvent({ event: "expense.ocr", status, step: model });
+    result.processed += 1;
+  }
+
+  result.remaining = await countWaiting(teacherId);
+  return result;
+}
+
+/** Looks for an earlier expense with the same date and amount, then compares vendor, time and numbers. */
+async function findPossibleDuplicate(teacherId: string, key: Key, pageId: string, page: DupFields): Promise<string | null> {
+  if (!page.date || page.totalAgorot === null) return null;
+  const supabase = await createClient();
+  const { data: candidates } = await supabase
+    .from("expense_pages")
+    .select("id, doc_date, doc_time, total_amount, vendor_name_enc, vendor_business_id_enc, invoice_number_enc, transaction_number_enc")
+    .eq("teacher_id", teacherId)
+    .eq("doc_date", page.date)
+    .eq("total_amount", money(page.totalAgorot)!)
+    .in("status", ["accepted", "possible_duplicate"])
+    .neq("id", pageId)
+    .order("created_at", { ascending: true });
+  for (const c of candidates ?? []) {
+    const other: DupFields = {
+      date: c.doc_date,
+      time: c.doc_time,
+      totalAgorot: Math.round(Number(c.total_amount) * 100),
+      vendorName: decField(key, teacherId, c.id, "vendor", c.vendor_name_enc),
+      vendorBusinessId: decField(key, teacherId, c.id, "vendor_id", c.vendor_business_id_enc),
+      invoiceNumber: decField(key, teacherId, c.id, "invoice", c.invoice_number_enc),
+      transactionNumber: decField(key, teacherId, c.id, "txn", c.transaction_number_enc),
+    };
+    if (isPossibleDuplicate(page, other)) return c.id;
+  }
+  return null;
+}

@@ -44,9 +44,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         )}
       </div>
       <Link className="btn" href="/income">דוחות הכנסות</Link>
+      <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
       <div className="card">
         <h2>בקרוב</h2>
-        <p className="muted">צילום חשבוניות וחבילה לרואה החשבון.</p>
+        <p className="muted">צילום קבלות ישירות מהאפליקציה, וחבילה לרואה החשבון.</p>
       </div>
       <Link className="btn secondary" href="/profile">עריכת פרופיל</Link>
       <form action="/auth/signout" method="post">
