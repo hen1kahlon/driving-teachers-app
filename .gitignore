@@ -13,3 +13,5 @@ supabase/.branches/
 samples/
 private/
 *.pdf
+# Exception: invented sample reports used by tests (no real people).
+!tests/fixtures/*.pdf
