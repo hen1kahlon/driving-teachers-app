@@ -5,6 +5,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 
 export type SecretField = "national_id" | "accountant_name" | "accountant_email";
 
+// Per-line fields of income reports use their own context: `${field}:${lineKey}`.
+
 async function realTeachersOpen(): Promise<boolean> {
   const svc = createServiceClient();
   const { data, error } = await svc.rpc("real_teachers_open");
@@ -16,7 +18,7 @@ async function realTeachersOpen(): Promise<boolean> {
  * Returns the data key of the signed-in teacher, creating it on first use.
  * `teacherId` must come from the verified session, never from the request body.
  */
-async function getOrCreateDataKey(teacherId: string): Promise<Buffer> {
+export async function getOrCreateDataKey(teacherId: string): Promise<Buffer> {
   const provider = keyProviderFromEnv(process.env, { realTeachersOpen: await realTeachersOpen() });
   const svc = createServiceClient();
 
