@@ -4,7 +4,7 @@ import { encryptWithKey, generateDataKey } from "@/lib/crypto/envelope";
 import { allowEmails, anon, deleteUsers, service, signUp, testEmail, totp } from "./helpers";
 
 // Canary values: invented personal data that must never show up where it should not.
-const CANARY_ID = "039337423";
+const CANARY_ID = "000000026";
 const CANARY_ACCOUNTANT = "canary.accountant@example.com";
 
 let t1: { client: SupabaseClient; id: string };
@@ -138,12 +138,20 @@ describe("driving schools", () => {
 
   it("'didn't find my school' reuses an existing school with a similar name", async () => {
     const { data: seed } = await t1.client.from("schools").select("id").eq("name", "אקספרס לדוגמה").single();
-    const { data: id } = await t1.client.rpc("add_school", { p_name: 'בית ספר לנהיגה "אקספרס לדוגמה"', p_city: "ירושלים" });
-    expect(id).toBe(seed!.id);
+    const { data } = await t1.client
+      .rpc("add_school", { p_name: 'בית ספר לנהיגה "אקספרס לדוגמה"', p_city: "ירושלים" })
+      .single<{ id: string; name: string; existed: boolean }>();
+    expect(data!.id).toBe(seed!.id);
+    expect(data!.existed).toBe(true);
+    expect(data!.name).toBe("אקספרס לדוגמה");
   });
 
   it("a new school is pending and visible only to the teacher who added it", async () => {
-    const { data: id } = await t1.client.rpc("add_school", { p_name: "בית ספר חדש מומצא", p_city: "עפולה" });
+    const { data: added } = await t1.client
+      .rpc("add_school", { p_name: "בית ספר חדש מומצא", p_city: "עפולה" })
+      .single<{ id: string; existed: boolean }>();
+    expect(added!.existed).toBe(false);
+    const id = added!.id;
     const mine = await t1.client.from("schools").select("id, status").eq("id", id).single();
     expect(mine.data!.status).toBe("pending");
     const theirs = await t2.client.from("schools").select("id").eq("id", id);

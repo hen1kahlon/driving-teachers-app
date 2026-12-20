@@ -52,3 +52,4 @@ input[dir="ltr"] { text-align: right; }
 .list li button:hover, .list li button:focus { background: #eef4ff; }
 .chosen { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--primary); border-radius: 10px; background: #eef4ff; }
 .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bg); }
+.notice { background: #eef4ff; color: #1b3a6b; border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; margin-top: 8px; }

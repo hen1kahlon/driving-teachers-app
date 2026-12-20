@@ -61,14 +61,25 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
   redirect("/home?saved=1");
 }
 
-export async function addSchool(name: string, city: string): Promise<{ id?: string; error?: string }> {
+export type AddSchoolResult = {
+  id?: string;
+  name?: string;
+  city?: string | null;
+  /** true when a school with a similar name already existed and was reused */
+  existed?: boolean;
+  error?: string;
+};
+
+export async function addSchool(name: string, city: string): Promise<AddSchoolResult> {
   const supabase = await createClient();
   const trimmed = name.trim();
   if (trimmed.length < 2) return { error: "צריך שם של בית ספר" };
-  const { data, error } = await supabase.rpc("add_school", { p_name: trimmed, p_city: city.trim() || null });
+  const { data, error } = await supabase
+    .rpc("add_school", { p_name: trimmed, p_city: city.trim() || null })
+    .single<{ id: string; name: string; city: string | null; existed: boolean }>();
   if (error || !data) {
     logEvent({ event: "school.add", status: "failed", code: error?.code });
     return { error: "לא הצלחנו להוסיף. נסה/י שוב." };
   }
-  return { id: data as string };
+  return { id: data.id, name: data.name, city: data.city, existed: data.existed };
 }

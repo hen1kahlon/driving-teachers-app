@@ -37,6 +37,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             </strong>
           </div>
         )}
+        {sub?.status === "trial" && (
+          <p className="muted">
+            חודש ראשון חינם, עד {new Date(sub.trial_ends_at).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" })}. לא ביקשנו כרטיס אשראי, ושום דבר לא יחויב בלי שתאשר/י.
+          </p>
+        )}
       </div>
       <div className="card">
         <h2>בקרוב</h2>

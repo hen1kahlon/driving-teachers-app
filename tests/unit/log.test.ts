@@ -9,7 +9,7 @@ describe("logEvent keeps personal content out of logs", () => {
       event: "profile.save",
       status: "ok",
       // keys below are not on the allowlist and must be dropped
-      nationalId: "CANARY-039337423",
+      nationalId: "CANARY-000000026",
       email: "canary@example.com",
       fullName: "CANARY NAME",
     });

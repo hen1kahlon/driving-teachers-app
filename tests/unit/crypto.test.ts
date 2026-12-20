@@ -8,10 +8,10 @@ const ctx = { teacherId: "11111111-1111-4111-8111-111111111111", field: "nationa
 describe("envelope encryption", () => {
   it("round-trips and never contains the plain value", () => {
     const key = generateDataKey();
-    const enc = encryptWithKey(key, "039337423", ctx);
+    const enc = encryptWithKey(key, "000000026", ctx);
     expect(enc.startsWith("v1:")).toBe(true);
-    expect(enc).not.toContain("039337423");
-    expect(decryptWithKey(key, enc, ctx)).toBe("039337423");
+    expect(enc).not.toContain("000000026");
+    expect(decryptWithKey(key, enc, ctx)).toBe("000000026");
   });
 
   it("uses a fresh IV every time", () => {
@@ -21,7 +21,7 @@ describe("envelope encryption", () => {
 
   it("fails when the ciphertext is moved to another teacher or field", () => {
     const key = generateDataKey();
-    const enc = encryptWithKey(key, "039337423", ctx);
+    const enc = encryptWithKey(key, "000000026", ctx);
     expect(() => decryptWithKey(key, enc, { ...ctx, teacherId: "22222222-2222-4222-8222-222222222222" })).toThrow();
     expect(() => decryptWithKey(key, enc, { ...ctx, field: "accountant_email" })).toThrow();
   });

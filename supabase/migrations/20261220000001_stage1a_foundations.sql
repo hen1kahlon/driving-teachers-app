@@ -175,15 +175,17 @@ create policy "admin reads all schools" on public.schools
   using ((select public.is_admin()));
 
 -- Adds a school a teacher did not find, or returns the existing one when the
--- normalized name (and city) already exists. Teachers cannot insert directly.
+-- normalized name (and city) already exists, with existed = true so the app can
+-- tell the teacher "we found a similar name". Teachers cannot insert directly.
 create or replace function public.add_school(p_name text, p_city text default null)
-returns uuid
+returns table (id uuid, name text, city text, existed boolean)
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_existed boolean := true;
   v_norm text := public.normalize_school_name(p_name);
   v_city_norm text := coalesce(public.normalize_school_name(p_city), '');
 begin
@@ -194,19 +196,21 @@ begin
     raise exception 'invalid school name' using errcode = '22023';
   end if;
 
-  select id into v_id from public.schools
-   where normalized_name = v_norm
-     and merged_into_id is null
-     and (coalesce(public.normalize_school_name(city), '') = v_city_norm or v_city_norm = '' or city is null)
-   order by (status = 'verified') desc, created_at
+  select s.id into v_id from public.schools s
+   where s.normalized_name = v_norm
+     and s.merged_into_id is null
+     and (coalesce(public.normalize_school_name(s.city), '') = v_city_norm or v_city_norm = '' or s.city is null)
+   order by (s.status = 'verified') desc, s.created_at
    limit 1;
 
   if v_id is null then
+    v_existed := false;
     insert into public.schools (name, city, status, source, created_by)
     values (btrim(p_name), nullif(btrim(coalesce(p_city, '')), ''), 'pending', 'teacher', auth.uid())
-    returning id into v_id;
+    returning schools.id into v_id;
   end if;
-  return v_id;
+
+  return query select s.id, s.name, s.city, v_existed from public.schools s where s.id = v_id;
 end;
 $$;
 

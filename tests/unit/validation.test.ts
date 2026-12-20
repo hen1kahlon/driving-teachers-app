@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { isValidIsraeliId, normalizePhone, profileSchema } from "@/lib/validation";
 
 describe("Israeli id check digit", () => {
-  it.each(["000000018", "123456782", "39337423", "516179157"])("accepts %s", (id) => {
+  it.each(["000000018", "000000026", "000000034", "0000042"])("accepts %s", (id) => {
     expect(isValidIsraeliId(id)).toBe(true);
   });
-  it.each(["123456789", "000000000", "12", "abc", "1234567890"])("rejects %s", (id) => {
+  it.each(["000000019", "000000000", "12", "abc", "0000000018"])("rejects %s", (id) => {
     expect(isValidIsraeliId(id)).toBe(false);
   });
 });
@@ -24,7 +24,7 @@ describe("profile form", () => {
   const base = {
     fullName: "ישראל ישראלי",
     phone: "050-1234567",
-    nationalId: "123456782",
+    nationalId: "000000018",
     schoolId: "3f1c2b8e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
     software: "adi_mobile",
     reportPeriodMonths: "2",
@@ -46,7 +46,7 @@ describe("profile form", () => {
     expect(profileSchema.safeParse({ ...base, reportPeriodMonths: "13" }).success).toBe(false);
   });
   it("Hebrew error messages", () => {
-    const r = profileSchema.safeParse({ ...base, nationalId: "123456789" });
+    const r = profileSchema.safeParse({ ...base, nationalId: "000000019" });
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues[0].message).toBe("מספר ת.ז או ח.פ לא תקין");
   });

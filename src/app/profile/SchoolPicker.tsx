@@ -22,6 +22,7 @@ export function SchoolPicker({ schools, initialId, error }: { schools: School[];
   const [newName, setNewName] = useState("");
   const [newCity, setNewCity] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const selected = list.find((s) => s.id === selectedId) ?? null;
@@ -33,16 +34,22 @@ export function SchoolPicker({ schools, initialId, error }: { schools: School[];
 
   function onAdd() {
     setAddError(null);
+    setNotice(null);
     startTransition(async () => {
       const res = await addSchool(newName, newCity);
       if (res.error || !res.id) {
         setAddError(res.error ?? "לא הצלחנו להוסיף");
         return;
       }
-      const id = res.id;
-      setList((prev) => (prev.some((s) => s.id === id) ? prev : [...prev, { id, name: newName.trim(), city: newCity.trim() || null }]));
-      setSelectedId(id);
+      const school: School = { id: res.id, name: res.name ?? newName.trim(), city: res.city ?? null };
+      setList((prev) => (prev.some((s) => s.id === school.id) ? prev : [...prev, school]));
+      setSelectedId(school.id);
       setAdding(false);
+      setNotice(
+        res.existed
+          ? `בית הספר כבר ברשימה בשם "${school.name}${school.city ? `, ${school.city}` : ""}", אז בחרנו אותו. אם זה לא הוא, לחץ/י "שינוי".`
+          : "הוספנו את בית הספר. נבדוק את השם ונאחד אותו אם הוא כפול.",
+      );
     });
   }
 
@@ -56,7 +63,15 @@ export function SchoolPicker({ schools, initialId, error }: { schools: School[];
             {selected.name}
             {selected.city ? `, ${selected.city}` : ""}
           </span>
-          <button type="button" className="btn link" style={{ width: "auto", margin: 0 }} onClick={() => setSelectedId(null)}>
+          <button
+            type="button"
+            className="btn link"
+            style={{ width: "auto", margin: 0 }}
+            onClick={() => {
+              setSelectedId(null);
+              setNotice(null);
+            }}
+          >
             שינוי
           </button>
         </div>
@@ -105,6 +120,11 @@ export function SchoolPicker({ schools, initialId, error }: { schools: School[];
             </li>
           </ul>
         </>
+      )}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
       )}
       {error && <p className="error">{error}</p>}
     </div>
