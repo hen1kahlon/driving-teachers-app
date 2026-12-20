@@ -1,0 +1,103 @@
+"use client";
+
+import { startTransition, useActionState, useState } from "react";
+import { SOFTWARE_OPTIONS } from "@/lib/validation";
+import { saveProfile, type ProfileFormState } from "./actions";
+import { SchoolPicker, type School } from "./SchoolPicker";
+
+export type ProfileValues = {
+  fullName: string;
+  phone: string;
+  nationalId: string;
+  schoolId: string | null;
+  software: string;
+  softwareOther: string;
+  accountantName: string;
+  accountantEmail: string;
+  reportPeriodMonths: number;
+};
+
+export function ProfileForm({ initial, schools, submitLabel }: { initial: ProfileValues; schools: School[]; submitLabel: string }) {
+  const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveProfile, {});
+  const [software, setSoftware] = useState(initial.software);
+  const err = state.errors ?? {};
+
+  // Submit without React's automatic form reset, so a validation error never
+  // wipes what the teacher already typed.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <div className="card">
+        <h2>פרטים אישיים</h2>
+        <label htmlFor="fullName">שם מלא</label>
+        <input id="fullName" name="fullName" autoComplete="name" defaultValue={initial.fullName} />
+        {err.fullName && <p className="error">{err.fullName}</p>}
+
+        <label htmlFor="phone">טלפון</label>
+        <input id="phone" name="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" defaultValue={initial.phone} />
+        {err.phone && <p className="error">{err.phone}</p>}
+
+        <label htmlFor="nationalId">ת.ז או ח.פ של העסק</label>
+        <input id="nationalId" name="nationalId" dir="ltr" inputMode="numeric" autoComplete="off" defaultValue={initial.nationalId} />
+        <p className="muted">נשמר מוצפן. רק את/ה רואה אותו.</p>
+        {err.nationalId && <p className="error">{err.nationalId}</p>}
+      </div>
+
+      <div className="card">
+        <h2>העבודה שלך</h2>
+        <SchoolPicker schools={schools} initialId={initial.schoolId} error={err.schoolId} />
+
+        <label htmlFor="software">באיזו תוכנה את/ה משתמש/ת לקבלות?</label>
+        <select id="software" name="software" value={software} onChange={(e) => setSoftware(e.target.value)}>
+          <option value="" disabled>
+            בחירה
+          </option>
+          {SOFTWARE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {err.software && <p className="error">{err.software}</p>}
+        {software === "other" && (
+          <>
+            <label htmlFor="softwareOther">איזו תוכנה?</label>
+            <input id="softwareOther" name="softwareOther" defaultValue={initial.softwareOther} />
+            {err.softwareOther && <p className="error">{err.softwareOther}</p>}
+          </>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>רואה החשבון</h2>
+        <p className="muted">אפשר להשלים אחר כך. שום דבר לא נשלח אליו בלי האישור שלך.</p>
+        <label htmlFor="accountantName">שם</label>
+        <input id="accountantName" name="accountantName" defaultValue={initial.accountantName} />
+        <label htmlFor="accountantEmail">מייל</label>
+        <input id="accountantEmail" name="accountantEmail" type="email" dir="ltr" defaultValue={initial.accountantEmail} />
+        {err.accountantEmail && <p className="error">{err.accountantEmail}</p>}
+
+        <label htmlFor="reportPeriodMonths">כל כמה חודשים לשלוח לו חבילה?</label>
+        <select id="reportPeriodMonths" name="reportPeriodMonths" defaultValue={String(initial.reportPeriodMonths)}>
+          <option value="1">כל חודש</option>
+          <option value="2">כל חודשיים</option>
+          <option value="3">כל שלושה חודשים</option>
+          <option value="6">כל חצי שנה</option>
+          <option value="12">פעם בשנה</option>
+        </select>
+        {err.reportPeriodMonths && <p className="error">{err.reportPeriodMonths}</p>}
+      </div>
+
+      {state.message && <p className="error" role="alert">{state.message}</p>}
+      {Object.keys(err).length > 0 && <p className="error" role="alert">יש שדות שצריך לתקן.</p>}
+      <button className="btn" type="submit" disabled={pending}>
+        {pending ? "שומר..." : submitLabel}
+      </button>
+    </form>
+  );
+}
