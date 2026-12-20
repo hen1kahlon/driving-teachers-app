@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+.vercel
+supabase/.temp/
+supabase/.branches/
+# Real sample documents (invoices, income reports) never go into git.
+samples/
+private/
+*.pdf
