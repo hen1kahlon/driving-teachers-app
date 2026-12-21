@@ -115,7 +115,7 @@ async function main() {
     "# השוואת OCR: Sonnet מול Haiku",
     "",
     `הורץ ב-${new Date().toISOString().slice(0, 10)} על ${pages.length} עמודים מומצאים (tests/fixtures/expenses), ${runs} סבבים.`,
-    "מדגם קטן: מתאים להחלטה ראשונית בלבד.",
+    "מדגם קטן של נתונים מומצאים בלבד: מתאים להחלטה ראשונית. לפני השקה חובה לחזור על ההשוואה עם דפים אמיתיים.",
     "",
     `| שדה | ${OCR_MODELS.join(" | ")} |`,
     `|---|${OCR_MODELS.map(() => "---").join("|")}|`,
