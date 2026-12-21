@@ -1,0 +1,68 @@
+{
+  "scan-parts-angle-FAKE.jpg": {
+    "corners": [
+      [
+        430,
+        330
+      ],
+      [
+        1150,
+        400
+      ],
+      [
+        1210,
+        1690
+      ],
+      [
+        340,
+        1640
+      ]
+    ],
+    "expected": {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "חלפים לדוגמה",
+      "vendor_business_id": "000000067",
+      "date": "2026-12-02",
+      "time": "16:05",
+      "total_amount": 159.0,
+      "vat_amount": 24.25,
+      "invoice_number": "88412",
+      "transaction_number": null,
+      "category": "parts",
+      "vehicle_number": null
+    }
+  },
+  "scan-wash-shadow-FAKE.jpg": {
+    "corners": [
+      [
+        520,
+        520
+      ],
+      [
+        1080,
+        470
+      ],
+      [
+        1180,
+        1500
+      ],
+      [
+        420,
+        1560
+      ]
+    ],
+    "expected": {
+      "document_type": "tax_invoice_receipt",
+      "vendor_name": "שטיפת רכב הבדיה",
+      "vendor_business_id": "000000075",
+      "date": "2026-12-08",
+      "time": "11:20",
+      "total_amount": 60.0,
+      "vat_amount": 9.15,
+      "invoice_number": "3307",
+      "transaction_number": null,
+      "category": "other",
+      "vehicle_number": null
+    }
+  }
+}

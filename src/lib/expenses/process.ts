@@ -111,11 +111,12 @@ export async function processPendingPages(
       break;
     }
 
-    const { data: upload } = await supabase.from("expense_uploads").select("created_at").eq("id", next.upload_id).single();
+    const { data: upload } = await supabase.from("expense_uploads").select("created_at, target_month").eq("id", next.upload_id).single();
     const verdict = evaluatePage(read, {
       uploadedAt: new Date(upload?.created_at ?? next.created_at),
       now: new Date(),
       teacherNationalId,
+      fallbackMonth: upload?.target_month ?? null,
     });
 
     let status: string = verdict.status;

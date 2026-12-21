@@ -5,13 +5,13 @@ import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
 import { israelDate } from "./checks";
-import { splitUpload } from "./split";
+import { splitUpload, type SplitPage } from "./split";
 
 export const MAX_EXPENSE_FILE_BYTES = 4 * 1024 * 1024; // Vercel accepts up to 4.5 MB per request
 export const BUCKET = "expense-files";
 
 export type ExpenseIngestResult =
-  | { kind: "stored"; uploadId: string; pages: number; toRead: number; samePages: number; skippedFiles: number }
+  | { kind: "stored"; uploadId: string; pageIds: string[]; pages: number; toRead: number; samePages: number; skippedFiles: number }
   | { kind: "already_uploaded"; uploadId: string }
   | { kind: "refused"; code: string };
 
@@ -25,7 +25,11 @@ export async function ingestExpenseFile(args: {
   teacherId: string;
   bytes: Uint8Array;
   fileName: string;
-  channel: "upload" | "share";
+  channel: "upload" | "share" | "camera";
+  /** Pages already prepared by the caller (smart scan); otherwise the file is split here. */
+  prepared?: { kind: string; pages: SplitPage[] };
+  /** YYYY-MM-01: month for pages whose document has no readable date (chosen when scanning). */
+  targetMonth?: string | null;
 }): Promise<ExpenseIngestResult> {
   const { teacherId, bytes, channel } = args;
   if (!bytes.length) return { kind: "refused", code: "empty" };
@@ -41,7 +45,7 @@ export async function ingestExpenseFile(args: {
     .maybeSingle();
   if (existing) return { kind: "already_uploaded", uploadId: existing.id };
 
-  const split = await splitUpload(bytes, args.fileName);
+  const split = args.prepared ? ({ ok: true, skipped: 0, ...args.prepared } as const) : await splitUpload(bytes, args.fileName);
   if (!split.ok) {
     logEvent({ event: "expense.upload", status: "refused", code: split.code });
     return { kind: "refused", code: split.code };
@@ -88,10 +92,11 @@ export async function ingestExpenseFile(args: {
       original_name_enc: encryptWithKey(key, args.fileName.slice(0, 200) || "file", { teacherId, field: `expense_name:${uploadId}` }),
       page_count: split.pages.length,
       skipped_files: split.skipped,
+      target_month: args.targetMonth ?? null,
     });
     if (upErr) throw new Error(`db_failed:${upErr.code}`);
 
-    const month = `${israelDate(new Date()).slice(0, 7)}-01`;
+    const month = args.targetMonth ?? `${israelDate(new Date()).slice(0, 7)}-01`;
     const rows = [];
     let samePages = 0;
     for (const [i, page] of split.pages.entries()) {
@@ -127,7 +132,7 @@ export async function ingestExpenseFile(args: {
       details: { kind: split.kind, pages: rows.length, same_pages: samePages, channel },
     });
     logEvent({ event: "expense.upload", status: "stored", step: split.kind });
-    return { kind: "stored", uploadId, pages: rows.length, toRead: rows.length - samePages, samePages, skippedFiles: split.skipped };
+    return { kind: "stored", uploadId, pageIds: rows.map((r) => r.id), pages: rows.length, toRead: rows.length - samePages, samePages, skippedFiles: split.skipped };
   } catch (e) {
     await cleanup();
     logEvent({ event: "expense.upload", status: "failed", code: e instanceof Error ? e.message : "unknown" });

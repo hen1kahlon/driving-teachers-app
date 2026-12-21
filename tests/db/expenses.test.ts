@@ -123,4 +123,17 @@ describe("monthly OCR cap", () => {
     const { data: list } = await t1.client.storage.from("expense-files").list(t1.id);
     expect(list ?? []).toEqual([]);
   });
+
+  it("a camera scan keeps the month it was taken for, and only as a first of month", async () => {
+    const base = { teacher_id: t1.id, file_kind: "camera", file_path: `${t1.id}/y/original.enc`, file_size: 10, page_count: 1, channel: "camera" };
+    const bad = await t1.client.from("expense_uploads").insert({ ...base, file_sha256: "e".repeat(64), target_month: "2026-10-15" });
+    expect(bad.error).not.toBeNull();
+    const ok = await t1.client
+      .from("expense_uploads")
+      .insert({ ...base, file_sha256: "f".repeat(64), target_month: "2026-10-01" })
+      .select("target_month, channel")
+      .single();
+    expect(ok.error).toBeNull();
+    expect(ok.data).toEqual({ target_month: "2026-10-01", channel: "camera" });
+  });
 });
