@@ -3,11 +3,17 @@
  * tests and local screenshots run without an API key and without cost.
  * Answers are matched by the fingerprint of the page image. These answers are
  * the expected values from expected.json, NOT recordings of a real model.
- * A page that is not one of the samples comes back as unreadable.
+ * Camera scans can't be matched by fingerprint (the result depends on where
+ * the teacher put the corners), so the sample scan photos are matched by
+ * looking alike: a small grey thumbnail close to the sample processed with its
+ * true corners. A page that is not one of the samples comes back as unreadable.
  */
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import sharp from "sharp";
+import { processScanPhoto } from "../../scan/photo";
+import type { Quad } from "../../scan/geometry";
 import { splitUpload } from "../split";
 import type { OcrProvider } from "./anthropic";
 import type { Extraction } from "./schema";
@@ -59,21 +65,60 @@ export async function loadFixturePages(dir = FIXTURE_DIR) {
   return out;
 }
 
-let cache: Promise<Map<string, Extraction>> | null = null;
+const THUMB = { width: 24, height: 32 };
+
+/** Tiny grey thumbnail used to tell whether two flattened scans show the same receipt. */
+export async function scanThumb(jpeg: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await sharp(jpeg).greyscale().resize(THUMB.width, THUMB.height, { fit: "fill" }).raw().toBuffer());
+}
+
+export function thumbDistance(a: Uint8Array, b: Uint8Array): number {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
+  return d / a.length;
+}
+
+/** Below this average difference (0..255) a scan counts as the sample. Other sample pages measure 13 and up. */
+export const SCAN_MATCH_LIMIT = 8;
+
+type ScanSample = { file: string; corners: number[][]; expected: Expected };
+
+/** The sample scan photos, each processed with its true corners. */
+export async function loadScanSamples(dir = FIXTURE_DIR) {
+  const file = path.join(/* turbopackIgnore: true */ dir, "scan-corners.json");
+  const list = JSON.parse(readFileSync(/* turbopackIgnore: true */ file, "utf8")) as Record<string, Omit<ScanSample, "file">>;
+  const out: { file: string; thumb: Uint8Array; data: Extraction; quad: Quad }[] = [];
+  for (const [name, s] of Object.entries(list)) {
+    const bytes = readFileSync(/* turbopackIgnore: true */ path.join(dir, name));
+    const meta = await sharp(bytes).metadata();
+    const quad = s.corners.map(([x, y]) => ({ x: x / meta.width!, y: y / meta.height! })) as Quad;
+    const scan = await processScanPhoto(bytes, quad);
+    out.push({ file: name, thumb: await scanThumb(scan.jpeg), data: expectedToExtraction(s.expected), quad });
+  }
+  return out;
+}
+
+type FixtureIndex = { bySha: Map<string, Extraction>; scans: Awaited<ReturnType<typeof loadScanSamples>> };
+let cache: Promise<FixtureIndex> | null = null;
 
 export function createFixtureOcr(dir = FIXTURE_DIR): OcrProvider {
-  cache ??= loadFixturePages(dir).then((pages) => {
-    const map = new Map<string, Extraction>();
-    for (const p of pages) if (!p.expected.same_bytes_as) map.set(p.sha256, expectedToExtraction(p.expected));
-    return map;
+  cache ??= Promise.all([loadFixturePages(dir), loadScanSamples(dir)]).then(([pages, scans]) => {
+    const bySha = new Map<string, Extraction>();
+    for (const p of pages) if (!p.expected.same_bytes_as) bySha.set(p.sha256, expectedToExtraction(p.expected));
+    return { bySha, scans };
   });
   return {
     name: "fixtures",
     async extract(jpeg) {
-      const map = await cache!;
+      const { bySha, scans } = await cache!;
       const sha = createHash("sha256").update(jpeg).digest("hex");
-      const data = map.get(sha) ?? expectedToExtraction({ readable: false });
-      return { kind: "read", data, model: "fixtures", usage: { inputTokens: 0, outputTokens: 0 } };
+      let data = bySha.get(sha) ?? null;
+      if (!data && scans.length) {
+        const thumb = await scanThumb(jpeg);
+        const best = scans.map((s) => ({ s, d: thumbDistance(thumb, s.thumb) })).sort((a, b) => a.d - b.d)[0];
+        if (best.d < SCAN_MATCH_LIMIT) data = best.s.data;
+      }
+      return { kind: "read", data: data ?? expectedToExtraction({ readable: false }), model: "fixtures", usage: { inputTokens: 0, outputTokens: 0 } };
     },
   };
 }

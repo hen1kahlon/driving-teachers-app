@@ -60,6 +60,7 @@ export default async function MonthPage({ params }: { params: Promise<{ month: s
           </div>
         </Link>
       ))}
+      <Link className="btn secondary" href={`/expenses/scan?month=${month}`}>צילום קבלה לחודש הזה</Link>
       <Link className="btn link" href="/expenses">חזרה להוצאות</Link>
     </main>
   );

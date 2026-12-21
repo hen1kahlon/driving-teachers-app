@@ -64,6 +64,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         {!ocrReady && <p className="notice">הקריאה האוטומטית עוד לא הופעלה. הקבצים נשמרים וימתינו לה.</p>}
       </div>
 
+      <Link className="btn" href="/expenses/scan">צילום קבלה</Link>
       <UploadExpenses waiting={waiting} ocrReady={ocrReady} />
       {waiting > 0 && <p className="muted">{waiting === 1 ? "עמוד אחד שמור וממתין" : `${waiting} עמודים שמורים וממתינים`} לקריאה.</p>}
 
@@ -101,9 +102,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       <details className="card">
         <summary>איך מעבירים קבלות מהטלפון?</summary>
+        <p><strong>צילום ישיר:</strong> "צילום קבלה" פותח את המצלמה, בכל טלפון. מצלמים קבלה אחרי קבלה, ואנחנו מוצאים את הדף, מיישרים ומנקים צללים. הצילום המקורי נשמר גם הוא.</p>
         <p><strong>אייפון:</strong> לוחצים "העלאת קבלות וחשבוניות" ובוחרים "ספריית תמונות" (אפשר כמה תמונות יחד) או "בחירת קובץ". מ-CamScanner: "שתף", "שמירה בקבצים", ואז בוחרים את הקובץ כאן.</p>
         <p><strong>אנדרואיד:</strong> אותו כפתור, ובוחרים תמונות או קובץ. מ-CamScanner אפשר לשמור את ה-PDF ולבחור אותו כאן.</p>
-        <p className="muted">צילום ישיר מהאפליקציה עם סריקה חכמה יגיע בשלב הבא. קבלה במייל תיפתח כשיהיה דומיין.</p>
+        <p className="muted">קבלה במייל תיפתח כשיהיה דומיין.</p>
         <p className="muted">סיווג: {Object.values(CATEGORY_HE).join(", ")}.</p>
       </details>
       <Link className="btn link" href="/home">חזרה</Link>

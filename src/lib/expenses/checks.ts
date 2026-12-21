@@ -52,9 +52,9 @@ export function vatFits(totalAgorot: number, vatAgorot: number): boolean {
 
 export function evaluatePage(
   read: Extraction | null,
-  ctx: { uploadedAt: Date; now: Date; teacherNationalId?: string },
+  ctx: { uploadedAt: Date; now: Date; teacherNationalId?: string; /** YYYY-MM-01 the teacher chose when scanning */ fallbackMonth?: string | null },
 ): Verdict {
-  const uploadMonth = monthOf(israelDate(ctx.uploadedAt));
+  const uploadMonth = ctx.fallbackMonth ?? monthOf(israelDate(ctx.uploadedAt));
   if (!read) {
     return { status: "unreadable", flags: ["declined"], docDate: null, docTime: null, month: uploadMonth, totalAgorot: null, vatAgorot: null };
   }

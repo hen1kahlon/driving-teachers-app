@@ -45,6 +45,8 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
   const { data } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", id).maybeSingle();
   if (!data) notFound();
   const [p] = await toViews(teacherId, [data as PageRow]);
+  const { data: upload } = await supabase.from("expense_uploads").select("channel").eq("id", p.upload_id).maybeSingle();
+  const fromCamera = upload?.channel === "camera";
   let other: PageView | null = null;
   if (p.duplicate_of) {
     const { data: o } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", p.duplicate_of).maybeSingle();
@@ -107,7 +109,12 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       )}
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="page-image" src={`/expenses/page/${p.id}/image`} alt="העמוד כפי שהועלה" />
+      <img className="page-image" src={`/expenses/page/${p.id}/image`} alt={fromCamera ? "הקבלה אחרי יישור וניקוי" : "העמוד כפי שהועלה"} />
+      {fromCamera && (
+        <p className="muted">
+          זו הקבלה אחרי יישור וניקוי. <a href={`/expenses/page/${p.id}/original`} target="_blank" rel="noopener">הצילום המקורי</a> נשמר גם הוא.
+        </p>
+      )}
 
       {p.status !== "unreadable" && p.status !== "pending" && p.status !== "processing" && (
         <div className="card">
