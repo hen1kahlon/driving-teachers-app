@@ -7,9 +7,19 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { extractionSchema, OCR_INSTRUCTIONS, type Extraction } from "./schema";
 
-export const DEFAULT_OCR_MODEL = "claude-sonnet-5-5";
-export const OCR_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+/**
+ * Haiku by Hen's decision (2026-12-21): on the 9 invented sample pages both models read
+ * every field correctly, and Haiku costs about 0.07 cents a page against Sonnet's 1.06.
+ * Switch with OCR_MODEL=claude-sonnet-5-5. See docs/ocr-benchmark.md.
+ */
+export const DEFAULT_OCR_MODEL = "claude-haiku-5-5";
+export const OCR_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const;
 export type OcrModel = (typeof OCR_MODELS)[number];
+
+/** The model to use: OCR_MODEL when it names a supported model, else the default. */
+export function pickOcrModel(value: string | undefined): OcrModel {
+  return (OCR_MODELS as readonly string[]).includes(value ?? "") ? (value as OcrModel) : DEFAULT_OCR_MODEL;
+}
 
 /** Dollars per million tokens (Claude API list prices, checked 2026-12-20). */
 export const PRICES: Record<OcrModel, { input: number; output: number }> = {

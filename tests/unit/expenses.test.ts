@@ -4,7 +4,7 @@ import { zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import { evaluatePage, vatFits } from "@/lib/expenses/checks";
 import { isPossibleDuplicate, type DupFields } from "@/lib/expenses/duplicates";
-import { createAnthropicOcr, costUsd } from "@/lib/expenses/ocr/anthropic";
+import { createAnthropicOcr, costUsd, pickOcrModel } from "@/lib/expenses/ocr/anthropic";
 import { createFixtureOcr, expectedToExtraction, loadFixturePages } from "@/lib/expenses/ocr/fixtures";
 import type { Extraction } from "@/lib/expenses/ocr/schema";
 import { detectKind, splitUpload, targetSize } from "@/lib/expenses/split";
@@ -161,6 +161,12 @@ describe("possible duplicates", () => {
 });
 
 describe("OCR providers", () => {
+  it("uses Haiku by default, Sonnet when OCR_MODEL asks for it, and ignores unknown names", () => {
+    expect(pickOcrModel(undefined)).toBe("claude-haiku-5-5");
+    expect(pickOcrModel("claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
+    expect(pickOcrModel("claude-sonet")).toBe("claude-haiku-5-5");
+  });
+
   it("the sample answers cover every sample page", async () => {
     const ocr = createFixtureOcr(DIR);
     const out = await ocr.extract(page("camscanner-batch-FAKE.pdf", 1).jpeg);
@@ -174,7 +180,7 @@ describe("OCR providers", () => {
       const answer = expectedToExtraction(page("fuel-receipt-FAKE.jpg", 1).expected);
       return new Response(
         JSON.stringify({
-          id: "msg_test", type: "message", role: "assistant", model: "claude-sonnet-5-5",
+          id: "msg_test", type: "message", role: "assistant", model: "claude-haiku-5-5",
           content: [{ type: "text", text: JSON.stringify(answer) }],
           stop_reason: "end_turn", stop_sequence: null,
           usage: { input_tokens: 2100, output_tokens: 300 },
@@ -185,7 +191,7 @@ describe("OCR providers", () => {
     const ocr = createAnthropicOcr({ apiKey: "test-key-not-real", fetch: fakeFetch });
     const out = await ocr.extract(page("fuel-receipt-FAKE.jpg", 1).jpeg);
     expect(out.kind).toBe("read");
-    expect(body.model).toBe("claude-sonnet-5-5");
+    expect(body.model).toBe("claude-haiku-5-5");
     const messages = body.messages as { content: { type: string; text?: string }[] }[];
     expect(messages).toHaveLength(1);
     expect(messages[0].content.map((c) => c.type)).toEqual(["image", "text"]);
