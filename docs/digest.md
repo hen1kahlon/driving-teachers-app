@@ -1,0 +1,9 @@
+# "מה צריך תשומת לב" (stage 2א, first part)
+
+A card at the top of the home page, computed from what is already in the app (no new tables):
+- Action items: package for the last finished period (not made, or not sent), unreadable pages, possible duplicates, income reports with warnings.
+- Heads-up: pages waiting to be read, a monthly document that normally arrives and has not (fuel, insurance: seen in 2 of the last 3 months, flagged from day 10 of the month), a month with no income although the teacher uploads reports.
+- Parts and "other" are never flagged (irregular).
+Logic: `src/lib/digest/compute.ts` (pure, tested). Loader: `src/lib/digest/load.ts` (Row Level Security, the teacher's own rows only).
+
+Not built yet: sending the digest every morning by email or WhatsApp. It needs a per-teacher opt-in, a scheduled job, and the WhatsApp channel decision.
