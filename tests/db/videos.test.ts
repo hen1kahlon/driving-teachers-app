@@ -40,6 +40,14 @@ describe("videos", () => {
     const big = await t1.client.from("videos").insert({ teacher_id: t1.id, file_path: "a/b.mp4", mime_type: "video/mp4", size_bytes: 600000000 });
     expect(big.error).not.toBeNull();
   });
+  it("a teacher cannot write the transcript or result path, but can set end-card details", async () => {
+    const t = await t1.client.from("videos").update({ transcript: [] }).eq("id", videoId);
+    expect(t.error).not.toBeNull();
+    const e = await t1.client.from("videos").update({ edited_path: "x" }).eq("id", videoId);
+    expect(e.error).not.toBeNull();
+    const ok = await t1.client.from("videos").update({ end_name: "חן", end_city: "אשקלון", end_phone: "0525453049" }).eq("id", videoId);
+    expect(ok.error).toBeNull();
+  });
   it("the teacher can rename and pick a style", async () => {
     const r = await t1.client.from("videos").update({ title: "חדש", style: "colorful" }).eq("id", videoId);
     expect(r.error).toBeNull();

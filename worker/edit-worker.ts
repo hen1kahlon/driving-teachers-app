@@ -1,0 +1,114 @@
+// Editing worker. Runs on its own small server (not on Vercel): it needs ffmpeg and minutes of CPU.
+//   Needs: ffmpeg + ffprobe installed, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, OPENAI_API_KEY,
+//   optional OPENAI_TRANSCRIBE_MODEL (default whisper-1), FONTS_DIR (folder with the Heebo font).
+//   Start:  npx tsx worker/edit-worker.ts        (loops; one job at a time)
+import { createClient } from "@supabase/supabase-js";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildAss } from "../src/lib/video/ass";
+import { renderArgs } from "../src/lib/video/ffmpeg";
+import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
+
+const BUCKET = "teacher-videos";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const key = process.env.SUPABASE_SECRET_KEY!;
+if (!url || !key) throw new Error("missing Supabase settings");
+const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const log = (event: string, extra: Record<string, string | number> = {}) => console.log(JSON.stringify({ event, ...extra })); // no names, no content
+
+function run(cmd: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args);
+    let out = "", err = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (err += d));
+    p.on("close", (c) => (c === 0 ? resolve(out) : reject(new Error(`${cmd}_failed:${err.slice(-200)}`))));
+  });
+}
+
+async function download(path: string, to: string) {
+  const { data, error } = await db.storage.from(BUCKET).download(path);
+  if (error || !data) throw new Error("download_failed");
+  await writeFile(to, Buffer.from(await data.arrayBuffer()));
+}
+
+async function transcribe(row: { id: string; file_path: string }) {
+  const dir = await mkdtemp(join(tmpdir(), "vid-"));
+  try {
+    const raw = join(dir, "raw"), mp3 = join(dir, "a.mp3");
+    await download(row.file_path, raw);
+    const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw])).trim());
+    await run("ffmpeg", ["-y", "-i", raw, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3]);
+    const size = (await stat(mp3)).size;
+    if (size > 24 * 1024 * 1024) throw new Error("too_long");
+    const form = new FormData();
+    form.set("file", new Blob([await readFile(mp3)], { type: "audio/mpeg" }), "a.mp3");
+    form.set("model", process.env.OPENAI_TRANSCRIBE_MODEL || "whisper-1");
+    form.set("language", "he");
+    form.set("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "word");
+    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form });
+    if (!res.ok) throw new Error(`transcribe_http_${res.status}`);
+    const json = (await res.json()) as { words?: { word: string; start: number; end: number }[] };
+    const words: Word[] = (json.words ?? []).map((x) => ({ w: x.word.trim(), s: x.start, e: x.end })).filter((x) => x.w);
+    if (!words.length) throw new Error("no_speech");
+    await db.from("videos").update({ transcript: words, duration_seconds: dur, status: "transcript_ready", error_code: null }).eq("id", row.id);
+    log("video.transcribed", { words: words.length });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function render(row: { id: string; teacher_id: string; file_path: string; transcript: Word[]; duration_seconds: number; style: "clean" | "colorful" | "minimal"; end_name: string | null; end_city: string | null; end_phone: string | null }) {
+  const dir = await mkdtemp(join(tmpdir(), "vid-"));
+  try {
+    const raw = join(dir, "raw"), out = join(dir, "out.mp4"), ass = join(dir, "c.ass");
+    await download(row.file_path, raw);
+    const segs = keepSegments(row.transcript, row.duration_seconds);
+    if (!segs.length) throw new Error("no_speech");
+    await writeFile(ass, buildAss(remapWords(row.transcript, segs), totalLength(segs), row.style, { name: row.end_name ?? "", city: row.end_city ?? "", phone: row.end_phone ?? "" }));
+    await run("ffmpeg", renderArgs(raw, ass, segs, out, process.env.FONTS_DIR || "./worker/fonts"));
+    const path = `${row.teacher_id}/${row.id}/edited.mp4`;
+    const up = await db.storage.from(BUCKET).upload(path, await readFile(out), { contentType: "video/mp4", upsert: true });
+    if (up.error) throw new Error("upload_failed");
+    await db.from("videos").update({ edited_path: path, status: "ready", error_code: null }).eq("id", row.id);
+    log("video.rendered", { parts: segs.length });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** Takes one waiting job. The status change is the claim, so two workers never take the same video. */
+async function tick(): Promise<boolean> {
+  const t = await db.from("videos").update({ status: "transcribing" }).eq("status", "uploaded").select("id, file_path").limit(1);
+  if (t.data?.length) {
+    const row = t.data[0];
+    try { await transcribe(row); } catch (e) { await fail(row.id, e); }
+    return true;
+  }
+  const r = await db.from("videos").update({ status: "rendering" }).eq("status", "render_queued").select("*").limit(1);
+  if (r.data?.length) {
+    const row = r.data[0];
+    try { await render(row); } catch (e) { await fail(row.id, e); }
+    return true;
+  }
+  return false;
+}
+
+async function fail(id: string, e: unknown) {
+  const code = (e instanceof Error ? e.message : "failed").split(":")[0].slice(0, 40);
+  await db.from("videos").update({ status: "failed", error_code: code }).eq("id", id);
+  log("video.failed", { code });
+}
+
+async function main() {
+  for (;;) {
+    let worked = false;
+    try { worked = await tick(); } catch (e) { log("worker.error", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }); }
+    if (!worked) await new Promise((r) => setTimeout(r, 10000));
+  }
+}
+if (process.argv[1]?.endsWith("edit-worker.ts")) void main();
+export { render, tick };

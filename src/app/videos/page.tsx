@@ -17,10 +17,10 @@ export default async function VideosPage() {
       <h1>סרטונים</h1>
       <p>מעלים סרטון גולמי, והמערכת תערוך אותו עם כתוביות ותציג לך לאישור לפני כל פרסום.</p>
       <UploadVideo />
-      <p className="notice">כרגע אפשר להעלות ולשמור. עריכה אוטומטית ופרסום ברשתות נבנים בשלבים הבאים.</p>
+      <p className="notice">אחרי ההעלאה המערכת מתמללת, ואתה מתקן מילים ובוחר סגנון. פרסום ברשתות נבנה בשלב הבא.</p>
       {(data ?? []).map((v) => (
         <div className="card" key={v.id}>
-          <div className="row"><strong>{v.title || "בלי שם"}</strong><span>{STATUS_HE[v.status as keyof typeof STATUS_HE]}</span></div>
+          <div className="row"><Link href={`/videos/${v.id}`}><strong>{v.title || "בלי שם"}</strong></Link><span>{STATUS_HE[v.status as keyof typeof STATUS_HE]}</span></div>
           <div className="muted">{fmtDay(v.created_at.slice(0, 10))} · {(v.size_bytes / 1048576).toFixed(0)} MB · סגנון {STYLES[v.style as keyof typeof STYLES]}</div>
           <DeleteVideo id={v.id} />
         </div>
