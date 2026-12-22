@@ -48,6 +48,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="row">
         <Link href="/admin/settings">הגדרות כלליות</Link>
         <Link href="/admin/schools">בתי ספר לנהיגה</Link>
+        <Link href="/admin/plans">חבילות מנוי</Link>
       </div>
 
       <h2>גישת תמיכה בקוד</h2>

@@ -124,3 +124,26 @@ export async function mergeSchools(formData: FormData) {
   const { error } = await db.rpc("admin_merge_schools", { p_from: from, p_into: into });
   redirect(error ? "/admin/schools?error=failed" : "/admin/schools?saved=1");
 }
+
+export async function savePlan(formData: FormData) {
+  const db = await adminDb();
+  const id = String(formData.get("id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const priceRaw = String(formData.get("price") ?? "").trim();
+  const nums = ["edit_minutes", "posts", "sort"].map((k) => Number(String(formData.get(k) ?? "")));
+  const price = priceRaw === "" ? null : Number(priceRaw);
+  if (!/^[a-z][a-z0-9_]{1,19}$/.test(id) || !name || nums.some((n) => !Number.isInteger(n) || n < 0) || (price !== null && !Number.isFinite(price))) {
+    redirect("/admin/plans?error=input");
+  }
+  const { error } = await db.rpc("admin_save_plan", { p_id: id, p_name: name, p_price: price, p_minutes: nums[0], p_posts: nums[1], p_sort: nums[2], p_active: formData.get("active") === "1" });
+  redirect(error ? "/admin/plans?error=input" : "/admin/plans?saved=1");
+}
+
+export async function assignPlan(formData: FormData) {
+  const db = await adminDb();
+  const user = uuid(formData.get("user"));
+  const plan = String(formData.get("plan") ?? "");
+  if (!user || !/^[a-z][a-z0-9_]{1,19}$/.test(plan)) redirect("/admin/plans?error=input");
+  const { error } = await db.rpc("admin_set_plan", { p_user: user, p_plan: plan });
+  redirect(error ? "/admin/plans?error=input" : "/admin/plans?saved=1");
+}

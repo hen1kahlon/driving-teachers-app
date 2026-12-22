@@ -11,6 +11,8 @@ import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
 import { prepareOverlays } from "./visuals";
 import { planVisuals } from "../src/lib/video/visuals";
+import { checkMinutes } from "../src/lib/plans/rules";
+import { planState } from "../src/lib/plans/usage";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
 
 const BUCKET = "teacher-videos";
@@ -36,12 +38,17 @@ async function download(path: string, to: string) {
   await writeFile(to, Buffer.from(await data.arrayBuffer()));
 }
 
-async function transcribe(row: { id: string; file_path: string }) {
+async function transcribe(row: { id: string; teacher_id: string; file_path: string }) {
   const dir = await mkdtemp(join(tmpdir(), "vid-"));
   try {
     const raw = join(dir, "raw"), mp3 = join(dir, "a.mp3");
     await download(row.file_path, raw);
     const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw])).trim());
+    // Package limit again, now that the real length is known (before anything is paid for).
+    const plan = await planState(db, row.teacher_id, new Date(), row.id);
+    if (!plan || !plan.active) throw new Error("plan_inactive");
+    const over = checkMinutes(plan.limits, plan.used, Number.isFinite(dur) ? dur : 0);
+    if (over) throw new Error(over);
     await run("ffmpeg", ["-y", "-i", raw, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3]);
     const size = (await stat(mp3)).size;
     if (size > 24 * 1024 * 1024) throw new Error("too_long");
@@ -88,7 +95,7 @@ async function render(row: { id: string; teacher_id: string; file_path: string; 
 
 /** Takes one waiting job. The status change is the claim, so two workers never take the same video. */
 async function tick(): Promise<boolean> {
-  const t = await db.from("videos").update({ status: "transcribing" }).eq("status", "uploaded").select("id, file_path").limit(1);
+  const t = await db.from("videos").update({ status: "transcribing" }).eq("status", "uploaded").select("id, teacher_id, file_path").limit(1);
   if (t.data?.length) {
     const row = t.data[0];
     try { await transcribe(row); } catch (e) { await fail(row.id, e); }

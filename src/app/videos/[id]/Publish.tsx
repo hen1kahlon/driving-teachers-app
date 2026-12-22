@@ -2,13 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LIMIT_ERRORS } from "@/lib/plans/rules";
 import { PLATFORM_HE, type Platform } from "@/lib/social/platforms";
 
 type Account = { id: string; platform: Platform; display_name: string };
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: unknown): Promise<string | null> {
   const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  return res.ok;
+  if (res.ok) return null;
+  const j = (await res.json().catch(() => null)) as { error?: string } | null;
+  return (j?.error && LIMIT_ERRORS[j.error]) || "לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.";
 }
 
 export function Publish({ videoId, accounts }: { videoId: string; accounts: Account[] }) {
@@ -24,9 +27,9 @@ export function Publish({ videoId, accounts }: { videoId: string; accounts: Acco
   async function schedule() {
     setBusy(true);
     setMsg(null);
-    const ok = await post("/videos/schedule", { videoId, accountIds: picked, caption, at: at ? new Date(at).toISOString() : "" });
+    const err = await post("/videos/schedule", { videoId, accountIds: picked, caption, at: at ? new Date(at).toISOString() : "" });
     setBusy(false);
-    if (!ok) return setMsg("לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.");
+    if (err) return setMsg(err);
     setPicked([]);
     router.refresh();
   }

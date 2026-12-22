@@ -4,6 +4,7 @@ import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platforms";
+import { LIMIT_ERRORS } from "@/lib/plans/rules";
 import { STATUS_HE } from "@/lib/video/rules";
 import { Approve } from "./Approve";
 import { CancelPost, Publish } from "./Publish";
@@ -31,7 +32,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       <h1>{v.title || "סרטון"}</h1>
       <p><strong>{STATUS_HE[status]}</strong></p>
       {WAITING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
-      {v.status === "failed" && <p className="warn">העריכה נכשלה{v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.</p>}
+      {v.status === "failed" && <p className="warn">{v.error_code && LIMIT_ERRORS[v.error_code] ? LIMIT_ERRORS[v.error_code] : `העריכה נכשלה${v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.`}</p>}
       {["transcript_ready", "ready", "failed", "approved"].includes(v.status) && v.status !== "approved" && (
         <VideoEditor
           id={v.id} status={v.status} visuals={v.visuals} words={words} style={v.style}

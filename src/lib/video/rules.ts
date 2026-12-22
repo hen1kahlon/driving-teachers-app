@@ -26,7 +26,10 @@ export function checkVideoRequest(name: unknown, size: unknown, type: unknown):
   return { ok: true, title, size: n, type: t };
 }
 
+import { LIMIT_ERRORS } from "../plans/rules";
+
 export const VIDEO_ERRORS: Record<string, string> = {
+  ...LIMIT_ERRORS,
   bad_type: "אפשר להעלות סרטון בפורמט MP4, MOV או WEBM בלבד.",
   empty: "הקובץ ריק.",
   too_large: "הסרטון גדול מ-500 MB. אפשר לקצר אותו או לדחוס אותו ולנסות שוב.",

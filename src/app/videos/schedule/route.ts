@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { teacherFromRequest } from "@/lib/expenses/http";
+import { checkPosts } from "@/lib/plans/rules";
+import { planState } from "@/lib/plans/usage";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 /** Schedules an approved video on the chosen accounts. Nothing is sent now; the scheduler sends at the chosen time. */
@@ -22,7 +24,12 @@ export async function POST(request: NextRequest) {
   if (video.status !== "approved") return NextResponse.json({ error: "not_approved" }, { status: 409 });
   const ok = (accounts ?? []).filter((a) => a.status === "active");
   if (!ok.length) return NextResponse.json({ error: "no_accounts" }, { status: 400 });
-  const { error } = await createServiceClient().from("video_posts").insert(
+  const svc = createServiceClient();
+  const plan = await planState(svc, who.teacherId);
+  if (!plan || !plan.active) return NextResponse.json({ error: "plan_inactive" }, { status: 402 });
+  const over = checkPosts(plan.limits, plan.used, ok.length);
+  if (over) return NextResponse.json({ error: over }, { status: 402 });
+  const { error } = await svc.from("video_posts").insert(
     ok.map((a) => ({ teacher_id: who.teacherId, video_id: video.id, account_id: a.id, caption, scheduled_at: at.toISOString() })),
   );
   return error ? NextResponse.json({ error: "failed" }, { status: 500 }) : NextResponse.json({ ok: true, count: ok.length });
