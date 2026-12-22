@@ -1,0 +1,55 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { PLATFORM_HE, type Platform } from "@/lib/social/platforms";
+
+type Account = { id: string; platform: Platform; display_name: string };
+
+async function post(path: string, body: unknown) {
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return res.ok;
+}
+
+export function Publish({ videoId, accounts }: { videoId: string; accounts: Account[] }) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [caption, setCaption] = useState("");
+  const [at, setAt] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!accounts.length) return <p>כדי לפרסם צריך קודם <a href="/social">לחבר רשת חברתית</a>.</p>;
+
+  async function schedule() {
+    setBusy(true);
+    setMsg(null);
+    const ok = await post("/videos/schedule", { videoId, accountIds: picked, caption, at: at ? new Date(at).toISOString() : "" });
+    setBusy(false);
+    if (!ok) return setMsg("לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.");
+    setPicked([]);
+    router.refresh();
+  }
+
+  return (
+    <div className="card">
+      <h3>פרסום</h3>
+      {accounts.map((a) => (
+        <label key={a.id} style={{ display: "block" }}>
+          <input type="checkbox" checked={picked.includes(a.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /> {PLATFORM_HE[a.platform]} · {a.display_name}
+        </label>
+      ))}
+      <textarea placeholder="טקסט לפוסט (אפשר גם האשטאגים)" value={caption} maxLength={2200} rows={4} onChange={(e) => setCaption(e.target.value)} />
+      <label>מתי לפרסם <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+      <button className="btn" disabled={busy || !picked.length || !at} onClick={schedule}>{busy ? "מתזמן..." : "תזמן פרסום"}</button>
+      {msg && <p role="alert">{msg}</p>}
+    </div>
+  );
+}
+
+export function CancelPost({ id }: { id: string }) {
+  const router = useRouter();
+  return (
+    <button className="btn secondary" onClick={async () => { await post("/videos/unschedule", { id }); router.refresh(); }}>ביטול</button>
+  );
+}
