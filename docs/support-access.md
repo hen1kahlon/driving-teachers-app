@@ -26,3 +26,9 @@ Only an HMAC of the code is stored (`SUPPORT_CODE_KEY`, falls back to `ENCRYPTIO
 - Unit test scans `src/app/admin` for forbidden columns and storage access.
 - Logs go only through `logEvent` (allowlist). The audit helper has its own allowlist.
 - `tests/db/support.test.ts`: isolation, teachers can only cancel, redeem is service-only and single-use, expired and cancelled codes fail, audit log cannot be erased. Needs the local Supabase stack.
+
+## Account management (same stage)
+`/admin` now also has, per teacher: change subscription status and trial end, suspend or reactivate. `/admin/settings`: app name, monthly price, trial days, default report period (only these four keys, validated in the database). `/admin/schools`: approve a school a teacher added, or merge a duplicate into an existing school.
+- Suspending sets `user_roles.suspended_at` and bans sign-in at the auth layer. The proxy sends a suspended teacher to `/suspended` on every request. Data is kept. An admin account cannot be suspended.
+- All these changes are `admin_*` functions: admin + two-factor session, audit log entry without personal content.
+- Not built: resetting a teacher's two-factor (teachers don't have it yet).
