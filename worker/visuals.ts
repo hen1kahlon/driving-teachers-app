@@ -1,0 +1,51 @@
+// Prepares the files for the illustrations of one video: PNGs for signs, MP4 clips for scenes.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createCanvas } from "@napi-rs/canvas";
+import sharp from "sharp";
+import type { Overlay } from "../src/lib/video/ffmpeg";
+import { drawScene, SCENE_SIZE } from "../src/lib/video/scenes";
+import { signSvg } from "../src/lib/video/signs";
+import { SCENE_SECONDS, type Visual } from "../src/lib/video/visuals";
+
+const ASSETS = process.env.SIGNS_DIR || "./worker/assets/signs";
+
+async function signPng(id: string, to: string, svg: string) {
+  const own = join(ASSETS, `${id}.png`); // the teacher's own official sign wins over our drawing
+  if (existsSync(own)) await writeFile(to, await readFile(own));
+  else await writeFile(to, await sharp(Buffer.from(svg)).png().toBuffer());
+}
+
+async function sceneClip(id: "crosswalk" | "intersection", seconds: number, to: string) {
+  const fps = 30, frames = Math.round(seconds * fps);
+  const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", to]);
+  const done = new Promise<void>((res, rej) => ff.on("close", (c) => (c === 0 ? res() : rej(new Error("scene_failed")))));
+  ff.stdin.on("error", () => {});
+  const canvas = createCanvas(SCENE_SIZE, SCENE_SIZE);
+  const ctx = canvas.getContext("2d");
+  for (let f = 0; f < frames; f++) {
+    drawScene(ctx, id, f / fps, seconds);
+    const buf = Buffer.from(ctx.getImageData(0, 0, SCENE_SIZE, SCENE_SIZE).data.buffer);
+    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once("drain", r));
+  }
+  ff.stdin.end();
+  await done;
+}
+
+export async function prepareOverlays(visuals: Visual[], dir: string): Promise<Overlay[]> {
+  const out: Overlay[] = [];
+  for (const [i, v] of visuals.entries()) {
+    if (v.kind === "sign") {
+      const file = join(dir, `s${i}.png`);
+      await signPng(v.id, file, signSvg(v.id));
+      out.push({ file, start: v.start, end: v.end, kind: "image" });
+    } else {
+      const file = join(dir, `c${i}.mp4`);
+      await sceneClip(v.id, SCENE_SECONDS, file); // always the full animation; it is simply cut off if the video ends first
+      out.push({ file, start: v.start, end: v.end, kind: "clip" });
+    }
+  }
+  return out;
+}

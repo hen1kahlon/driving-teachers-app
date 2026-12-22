@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   const phone = text(body?.phone, 20);
   if (phone && !/^[0-9+\-\s]{7,20}$/.test(phone)) return NextResponse.json({ error: "bad_phone" }, { status: 400 });
   const ok = await moveStatus(o.row.id, ["transcript_ready", "ready", "failed"], "render_queued", {
-    style, end_name: text(body?.name, 60), end_city: text(body?.city, 40), end_phone: phone, error_code: null,
+    style, visuals: body?.visuals !== false, end_name: text(body?.name, 60), end_city: text(body?.city, 40), end_phone: phone, error_code: null,
   });
   return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "wrong_state" }, { status: 409 });
 }

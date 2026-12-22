@@ -12,3 +12,11 @@ Cost: transcription about half a cent per minute; the server is a fixed monthly 
 
 Not yet: publishing (3ג), per-teacher minute caps, background music, b-roll, other aspect ratios, preview of captions before rendering.
 Setup still needed from Hen: an OpenAI account and key, a worker server, the Heebo font files.
+
+## המחשות (stage 3ג)
+
+While rendering, the worker adds illustrations from what is said (`src/lib/video/visuals.ts`, pure and tested), unless the teacher turns it off:
+- **Road signs** (stop, yield, no entry, pedestrian crossing, speed limits 30–110 when "מהירות" is followed by the number): drawn as simple SVG (`signs.ts`). **Any PNG in `worker/assets/signs/<id>.png` (for example `stop.png`, `speed_50.png`) replaces our drawing**, so the teacher's official sign board can be used. Not drawn by us because accuracy matters: the rest of the sign board, until Hen sends it.
+- **Situation animations** (top view, 4 s, drawn frame by frame, `scenes.ts`): pedestrian crossing (car stops, person crosses) and intersection (the car with priority passes, the other waits). Triggered by "מעבר חציה", "הולכי רגל", "צומת", "הצטלבות".
+- One illustration at a time at the top of the frame, at most 6 per video, the same one not repeated within 6 s.
+- Adding a sign or scene: a rule in `visuals.ts` + a drawing in `signs.ts` / `scenes.ts`.
