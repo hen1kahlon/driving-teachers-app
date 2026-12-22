@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { teacherFromRequest } from "@/lib/expenses/http";
 import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { checkMinutes } from "@/lib/plans/rules";
+import { planState } from "@/lib/plans/usage";
 import { VIDEO_BUCKET } from "@/lib/video/rules";
 
 /** Step 2: confirm the file really arrived in storage, then mark it uploaded. */
@@ -18,6 +20,13 @@ export async function POST(request: NextRequest) {
   const { data: files } = await svc.storage.from(VIDEO_BUCKET).list(dir);
   if (!files?.some((f) => row.file_path.endsWith(`/${f.name}`))) {
     return NextResponse.json({ error: "missing" }, { status: 400 });
+  }
+  if (row.status === "uploading") {
+    // Package limit: checked before the paid steps (transcription) can start.
+    const plan = await planState(svc, who.teacherId);
+    if (!plan || !plan.active) return NextResponse.json({ error: "plan_inactive" }, { status: 402 });
+    const over = checkMinutes(plan.limits, plan.used);
+    if (over) return NextResponse.json({ error: over }, { status: 402 });
   }
   if (row.status === "uploading") await svc.from("videos").update({ status: "uploaded" }).eq("id", id).eq("teacher_id", who.teacherId);
   logEvent({ event: "video.finish", status: "ok" });
