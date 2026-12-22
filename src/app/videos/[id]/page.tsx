@@ -14,7 +14,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: v }, { data: prof }] = await Promise.all([
-    supabase.from("videos").select("id, title, status, style, transcript, end_name, end_city, end_phone, error_code, edited_path").eq("id", id).maybeSingle(),
+    supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
   ]);
   if (!v) notFound();
@@ -30,7 +30,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       {v.status === "failed" && <p className="warn">העריכה נכשלה{v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.</p>}
       {["transcript_ready", "ready", "failed", "approved"].includes(v.status) && v.status !== "approved" && (
         <VideoEditor
-          id={v.id} status={v.status} words={words} style={v.style}
+          id={v.id} status={v.status} visuals={v.visuals} words={words} style={v.style}
           name={v.end_name ?? prof?.full_name ?? ""} city={v.end_city ?? ""} phone={v.end_phone ?? prof?.phone ?? ""}
         />
       )}

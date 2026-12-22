@@ -5,7 +5,7 @@ import { useState } from "react";
 import { STYLES } from "@/lib/video/rules";
 
 type Props = {
-  id: string; status: string; words: string[]; style: string; name: string; city: string; phone: string;
+  id: string; status: string; visuals: boolean; words: string[]; style: string; name: string; city: string; phone: string;
 };
 
 async function post(path: string, body: unknown) {
@@ -20,6 +20,7 @@ export function VideoEditor(p: Props) {
   const [name, setName] = useState(p.name);
   const [city, setCity] = useState(p.city);
   const [phone, setPhone] = useState(p.phone);
+  const [visuals, setVisuals] = useState(p.visuals);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +28,7 @@ export function VideoEditor(p: Props) {
     setBusy(true);
     setMsg(null);
     const saved = words.length === 0 || (await post("/videos/transcript", { id: p.id, words }));
-    const queued = saved && (await post("/videos/render", { id: p.id, style, name, city, phone }));
+    const queued = saved && (await post("/videos/render", { id: p.id, style, visuals, name, city, phone }));
     setBusy(false);
     if (!queued) return setMsg("לא הצלחתי לשלוח לעריכה. בדוק שהטלפון תקין ונסה שוב.");
     router.refresh();
@@ -51,6 +52,8 @@ export function VideoEditor(p: Props) {
           <input type="radio" name="style" checked={style === k} onChange={() => setStyle(k)} /> {label}
         </label>
       ))}
+      <h3>המחשות</h3>
+      <label><input type="checkbox" checked={visuals} onChange={(e) => setVisuals(e.target.checked)} /> להוסיף תמרורים והמחשות של צמתים ומעברי חציה כשמדברים עליהם</label>
       <h3>בלוק סיום</h3>
       <input placeholder="שם" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       <input placeholder="עיר" value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} />

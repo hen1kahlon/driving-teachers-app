@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
+import { prepareOverlays } from "./visuals";
+import { planVisuals } from "../src/lib/video/visuals";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
 
 const BUCKET = "teacher-videos";
@@ -61,15 +63,19 @@ async function transcribe(row: { id: string; file_path: string }) {
   }
 }
 
-async function render(row: { id: string; teacher_id: string; file_path: string; transcript: Word[]; duration_seconds: number; style: "clean" | "colorful" | "minimal"; end_name: string | null; end_city: string | null; end_phone: string | null }) {
+async function render(row: { id: string; teacher_id: string; file_path: string; transcript: Word[]; duration_seconds: number; style: "clean" | "colorful" | "minimal"; end_name: string | null; end_city: string | null; end_phone: string | null; visuals: boolean }) {
   const dir = await mkdtemp(join(tmpdir(), "vid-"));
   try {
     const raw = join(dir, "raw"), out = join(dir, "out.mp4"), ass = join(dir, "c.ass");
     await download(row.file_path, raw);
     const segs = keepSegments(row.transcript, row.duration_seconds);
     if (!segs.length) throw new Error("no_speech");
-    await writeFile(ass, buildAss(remapWords(row.transcript, segs), totalLength(segs), row.style, { name: row.end_name ?? "", city: row.end_city ?? "", phone: row.end_phone ?? "" }));
-    await run("ffmpeg", renderArgs(raw, ass, segs, out, process.env.FONTS_DIR || "./worker/fonts"));
+    const mapped = remapWords(row.transcript, segs), length = totalLength(segs);
+    await writeFile(ass, buildAss(mapped, length, row.style, { name: row.end_name ?? "", city: row.end_city ?? "", phone: row.end_phone ?? "" }));
+    const plan = row.visuals ? planVisuals(mapped, length) : [];
+    const overlays = await prepareOverlays(plan, dir);
+    await run("ffmpeg", renderArgs(raw, ass, segs, out, process.env.FONTS_DIR || "./worker/fonts", overlays, length));
+    log("video.visuals", { count: overlays.length });
     const path = `${row.teacher_id}/${row.id}/edited.mp4`;
     const up = await db.storage.from(BUCKET).upload(path, await readFile(out), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error("upload_failed");
