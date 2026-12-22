@@ -1,0 +1,8 @@
+export const PLATFORMS = ["instagram", "facebook", "tiktok", "youtube"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const PLATFORM_HE: Record<Platform, string> = { instagram: "אינסטגרם", facebook: "פייסבוק", tiktok: "טיקטוק", youtube: "יוטיוב Shorts" };
+/** One login covers Instagram and Facebook (both come through the Facebook Page). */
+export const PROVIDERS = ["meta", "google", "tiktok"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+export const PROVIDER_HE: Record<Provider, string> = { meta: "פייסבוק ואינסטגרם", google: "יוטיוב", tiktok: "טיקטוק" };
+export const POST_STATUS_HE = { queued: "מתוזמן", publishing: "מפרסם...", published: "פורסם", failed: "נכשל", cancelled: "בוטל" } as const;

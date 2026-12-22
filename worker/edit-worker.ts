@@ -109,8 +109,20 @@ async function fail(id: string, e: unknown) {
   log("video.failed", { code });
 }
 
+let lastPublishCall = 0;
+/** Asks the web app to send posts whose time has come (once a minute). The app does the sending. */
+async function callPublisher() {
+  if (!process.env.APP_URL || !process.env.CRON_SECRET || Date.now() - lastPublishCall < 60_000) return;
+  lastPublishCall = Date.now();
+  try {
+    const r = await fetch(`${process.env.APP_URL}/api/publish/run`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+    if (!r.ok) log("publisher.call_failed", { code: r.status });
+  } catch { log("publisher.call_failed", { code: "network" }); }
+}
+
 async function main() {
   for (;;) {
+    await callPublisher();
     let worked = false;
     try { worked = await tick(); } catch (e) { log("worker.error", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }); }
     if (!worked) await new Promise((r) => setTimeout(r, 10000));

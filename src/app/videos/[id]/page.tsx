@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
+import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platforms";
 import { STATUS_HE } from "@/lib/video/rules";
 import { Approve } from "./Approve";
+import { CancelPost, Publish } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
 
 const WAITING = ["uploaded", "transcribing", "render_queued", "rendering"];
@@ -13,9 +15,11 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   if (!(await signedInTeacher())) redirect("/login");
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: v }, { data: prof }] = await Promise.all([
+  const [{ data: v }, { data: prof }, { data: accounts }, { data: posts }] = await Promise.all([
     supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
+    supabase.from("social_accounts").select("id, platform, display_name").eq("status", "active"),
+    supabase.from("video_posts").select("id, account_id, scheduled_at, status, error_code").eq("video_id", id).order("scheduled_at"),
   ]);
   if (!v) notFound();
   const status = v.status as keyof typeof STATUS_HE;
@@ -39,9 +43,20 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
           <video src={`/videos/${v.id}/file`} controls playsInline style={{ width: "100%", maxWidth: 360 }} />
           <div><a className="btn secondary" href={`/videos/${v.id}/file?download=1`}>הורדה</a></div>
           {v.status === "ready" && <Approve id={v.id} />}
-          {v.status === "approved" && <p className="ok">אושר. פרסום ברשתות יתווסף בשלב הבא.</p>}
+          {v.status === "approved" && <p className="ok">אושר. אפשר לתזמן פרסום.</p>}
         </div>
       )}
+      {v.status === "approved" && <Publish videoId={v.id} accounts={(accounts ?? []) as { id: string; platform: Platform; display_name: string }[]} />}
+      {(posts ?? []).map((p) => (
+        <div className="card" key={p.id}>
+          <div className="row">
+            <span>{PLATFORM_HE[((accounts ?? []).find((a) => a.id === p.account_id)?.platform ?? "instagram") as Platform]}</span>
+            <strong>{POST_STATUS_HE[p.status as keyof typeof POST_STATUS_HE]}</strong>
+          </div>
+          <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${p.error_code}` : ""}</div>
+          {p.status === "queued" && <CancelPost id={p.id} />}
+        </div>
+      ))}
       <Link className="btn secondary" href="/videos">חזרה לסרטונים</Link>
     </main>
   );
