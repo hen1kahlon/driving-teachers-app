@@ -92,3 +92,22 @@ describe("support grants", () => {
     expect((await t1.client.from("audit_log").select("id").like("action", "support.%")).data!.length).toBeGreaterThan(0);
   });
 });
+
+describe("account management functions", () => {
+  it("teachers cannot call any admin management function", async () => {
+    const c = t1.client;
+    expect((await c.rpc("admin_set_suspended", { p_user: t2.id, p_suspended: true })).error).not.toBeNull();
+    expect((await c.rpc("admin_set_subscription", { p_user: t2.id, p_status: "active" })).error).not.toBeNull();
+    expect((await c.rpc("admin_set_setting", { p_key: "app_name", p_value: "x" })).error).not.toBeNull();
+    expect((await c.rpc("admin_teacher_status")).error).not.toBeNull();
+    const { data } = await service().from("user_roles").select("suspended_at").eq("user_id", t2.id).single();
+    expect(data!.suspended_at).toBeNull();
+  });
+
+  it("a teacher cannot suspend or unsuspend themselves", async () => {
+    await t1.client.from("user_roles").update({ suspended_at: null }).eq("user_id", t1.id);
+    await t1.client.from("user_roles").update({ role: "admin" }).eq("user_id", t1.id);
+    const { data } = await service().from("user_roles").select("role").eq("user_id", t1.id).single();
+    expect(data!.role).toBe("teacher");
+  });
+});

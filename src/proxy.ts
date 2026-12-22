@@ -34,6 +34,21 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+
+  // A suspended teacher can only see the notice page and sign out.
+  if (signedIn && path !== "/suspended" && path !== "/auth/signout") {
+    const { data: role } = await supabase
+      .from("user_roles")
+      .select("suspended_at")
+      .eq("user_id", data!.claims!.sub)
+      .maybeSingle();
+    if (role?.suspended_at) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/suspended";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }
 

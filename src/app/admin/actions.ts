@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { normalizeCode } from "@/lib/support/grant";
 import { audit, currentAdmin, hashWithServerKey } from "@/lib/support/service";
-import { createServiceClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const MAX_FAILED = 5; // wrong codes per admin per 10 minutes
 
@@ -48,4 +49,78 @@ export async function endSupportSession(formData: FormData) {
     .maybeSingle();
   if (data) await audit("support.revoked", data.teacher_id, adminId, { grant_id: id, reason: "admin" });
   redirect("/admin?ended=1");
+}
+
+// ---------------------------------------------------------------------------
+// Account management. The database functions check admin + two-factor again.
+// ---------------------------------------------------------------------------
+
+async function adminDb() {
+  if (!(await currentAdmin())) redirect("/admin");
+  return createClient(); // acts as the signed-in admin, so auth.uid() is recorded in the audit log
+}
+const uuid = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "");
+  return /^[0-9a-f-]{36}$/i.test(s) ? s : null;
+};
+
+export async function setSuspended(formData: FormData) {
+  const db = await adminDb();
+  const id = uuid(formData.get("id"));
+  const suspended = formData.get("suspended") === "1";
+  if (!id) redirect("/admin?error=input");
+  const { error } = await db.rpc("admin_set_suspended", { p_user: id, p_suspended: suspended });
+  if (error) redirect("/admin?error=failed");
+  // Also stop new sign-ins and token refreshes at the auth layer.
+  await createServiceClient().auth.admin.updateUserById(id, { ban_duration: suspended ? "876000h" : "none" });
+  revalidatePath("/admin");
+  redirect("/admin?saved=1");
+}
+
+export async function setSubscription(formData: FormData) {
+  const db = await adminDb();
+  const id = uuid(formData.get("id"));
+  const status = String(formData.get("status") ?? "");
+  const ends = String(formData.get("trial_ends") ?? "");
+  if (!id || !["trial", "active", "canceled"].includes(status)) redirect("/admin?error=input");
+  const trialEnds = /^\d{4}-\d{2}-\d{2}$/.test(ends) ? new Date(`${ends}T20:59:59Z`).toISOString() : null;
+  const { error } = await db.rpc("admin_set_subscription", { p_user: id, p_status: status, p_trial_ends: trialEnds });
+  if (error) redirect("/admin?error=failed");
+  revalidatePath("/admin");
+  redirect("/admin?saved=1");
+}
+
+const SETTING_KEYS = ["app_name", "monthly_price", "trial_days", "default_report_period_months"] as const;
+
+export async function saveSettings(formData: FormData) {
+  const db = await adminDb();
+  for (const key of SETTING_KEYS) {
+    const raw = String(formData.get(key) ?? "").trim();
+    let value: unknown;
+    if (key === "app_name") value = raw;
+    else if (key === "monthly_price") value = raw === "" ? null : Number(raw);
+    else value = Number(raw);
+    if (typeof value === "number" && !Number.isFinite(value)) redirect("/admin/settings?error=input");
+    const { error } = await db.rpc("admin_set_setting", { p_key: key, p_value: value });
+    if (error) redirect("/admin/settings?error=input");
+  }
+  revalidatePath("/", "layout");
+  redirect("/admin/settings?saved=1");
+}
+
+export async function verifySchool(formData: FormData) {
+  const db = await adminDb();
+  const id = uuid(formData.get("id"));
+  if (!id) redirect("/admin/schools?error=input");
+  const { error } = await db.rpc("admin_verify_school", { p_id: id });
+  redirect(error ? "/admin/schools?error=failed" : "/admin/schools?saved=1");
+}
+
+export async function mergeSchools(formData: FormData) {
+  const db = await adminDb();
+  const from = uuid(formData.get("from"));
+  const into = uuid(formData.get("into"));
+  if (!from || !into || from === into) redirect("/admin/schools?error=input");
+  const { error } = await db.rpc("admin_merge_schools", { p_from: from, p_into: into });
+  redirect(error ? "/admin/schools?error=failed" : "/admin/schools?saved=1");
 }
