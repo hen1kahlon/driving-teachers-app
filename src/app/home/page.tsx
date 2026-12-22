@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { grantState } from "@/lib/support/grant";
 import { israelToday, lastCompletedPeriod, periodLabel } from "@/lib/accountant/period";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,6 +29,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     .eq("period_end", due.end);
   const dueState = !duePackages?.length ? "missing" : duePackages.some((p) => p.status === "sent") ? "done" : "unsent";
 
+  const { data: lastGrant } = await supabase
+    .from("support_grants")
+    .select("code_expires_at, redeemed_at, access_expires_at, revoked_at")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const supportActive = lastGrant ? grantState(lastGrant) === "active" : false;
+
   const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.trial_ends_at).getTime() - Date.now()) / 86_400_000)) : null;
   const school = (profile.schools as unknown as { name: string } | null)?.name;
 
@@ -53,6 +62,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           </p>
         )}
       </div>
+      {supportActive && (
+        <div className="card">
+          <p className="warn"><strong>התמיכה מחוברת לחשבון שלך (קריאה בלבד).</strong></p>
+          <Link className="btn" href="/support">ביטול הגישה</Link>
+        </div>
+      )}
       {dueState !== "done" && (
         <div className="card">
           <h2>הגיע הזמן לרואה החשבון</h2>
@@ -67,6 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
       <Link className="btn" href="/accountant">חבילה לרואה החשבון</Link>
+      <Link className="btn secondary" href="/support">עזרה מהתמיכה</Link>
       <div className="card">
         <h2>בקרוב</h2>
         <p className="muted">עוזר אישי, וסרטונים וקידום.</p>
