@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { grantState } from "@/lib/support/grant";
-import { israelToday, lastCompletedPeriod, periodLabel } from "@/lib/accountant/period";
+import { loadDigest } from "@/lib/digest/load";
 import { createClient } from "@/lib/supabase/server";
 
 const STATUS_HE = { trial: "תקופת ניסיון", active: "פעיל", canceled: "בוטל" } as const;
@@ -20,14 +20,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   ]);
   if (!profile) redirect("/onboarding");
 
-  // Reminder: the last period that ended has no package yet, or it is ready but not sent.
-  const due = lastCompletedPeriod(israelToday(), profile.report_period_months);
-  const { data: duePackages } = await supabase
-    .from("accountant_packages")
-    .select("status")
-    .eq("period_start", due.start)
-    .eq("period_end", due.end);
-  const dueState = !duePackages?.length ? "missing" : duePackages.some((p) => p.status === "sent") ? "done" : "unsent";
+  const digest = await loadDigest(profile.report_period_months);
 
   const { data: lastGrant } = await supabase
     .from("support_grants")
@@ -68,17 +61,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <Link className="btn" href="/support">ביטול הגישה</Link>
         </div>
       )}
-      {dueState !== "done" && (
-        <div className="card">
-          <h2>הגיע הזמן לרואה החשבון</h2>
-          <p>
-            {dueState === "missing"
-              ? `התקופה ${periodLabel(due)} הסתיימה. כדאי לבדוק שהכול נקלט ולהכין חבילה.`
-              : `החבילה של ${periodLabel(due)} מוכנה ועוד לא נשלחה.`}
-          </p>
-          <Link className="btn" href={`/accountant?start=${due.start}`}>לחבילה לרואה החשבון</Link>
-        </div>
-      )}
+      <div className="card">
+        <h2>מה צריך תשומת לב</h2>
+        {digest.length === 0 ? (
+          <p className="ok">הכול מסודר. אין מסמכים חסרים ואין משהו שמחכה לך.</p>
+        ) : (
+          <ul>
+            {digest.map((d) => (
+              <li key={d.key} className={d.level === "action" ? "" : "muted"}>
+                <Link href={d.href}>{d.text}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
       <Link className="btn" href="/accountant">חבילה לרואה החשבון</Link>
