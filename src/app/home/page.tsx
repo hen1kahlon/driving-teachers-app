@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { israelToday, lastCompletedPeriod, periodLabel } from "@/lib/accountant/period";
 import { createClient } from "@/lib/supabase/server";
 
 const STATUS_HE = { trial: "תקופת ניסיון", active: "פעיל", canceled: "בוטל" } as const;
@@ -13,10 +14,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   if (!teacherId) redirect("/login");
 
   const [{ data: profile }, { data: sub }] = await Promise.all([
-    supabase.from("teacher_profiles").select("full_name, schools(name)").eq("user_id", teacherId).maybeSingle(),
+    supabase.from("teacher_profiles").select("full_name, report_period_months, schools(name)").eq("user_id", teacherId).maybeSingle(),
     supabase.from("subscriptions").select("status, trial_ends_at").eq("user_id", teacherId).maybeSingle(),
   ]);
   if (!profile) redirect("/onboarding");
+
+  // Reminder: the last period that ended has no package yet, or it is ready but not sent.
+  const due = lastCompletedPeriod(israelToday(), profile.report_period_months);
+  const { data: duePackages } = await supabase
+    .from("accountant_packages")
+    .select("status")
+    .eq("period_start", due.start)
+    .eq("period_end", due.end);
+  const dueState = !duePackages?.length ? "missing" : duePackages.some((p) => p.status === "sent") ? "done" : "unsent";
 
   const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.trial_ends_at).getTime() - Date.now()) / 86_400_000)) : null;
   const school = (profile.schools as unknown as { name: string } | null)?.name;
@@ -43,11 +53,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           </p>
         )}
       </div>
+      {dueState !== "done" && (
+        <div className="card">
+          <h2>הגיע הזמן לרואה החשבון</h2>
+          <p>
+            {dueState === "missing"
+              ? `התקופה ${periodLabel(due)} הסתיימה. כדאי לבדוק שהכול נקלט ולהכין חבילה.`
+              : `החבילה של ${periodLabel(due)} מוכנה ועוד לא נשלחה.`}
+          </p>
+          <Link className="btn" href={`/accountant?start=${due.start}`}>לחבילה לרואה החשבון</Link>
+        </div>
+      )}
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
+      <Link className="btn" href="/accountant">חבילה לרואה החשבון</Link>
       <div className="card">
         <h2>בקרוב</h2>
-        <p className="muted">צילום קבלות ישירות מהאפליקציה, וחבילה לרואה החשבון.</p>
+        <p className="muted">עוזר אישי, וסרטונים וקידום.</p>
       </div>
       <Link className="btn secondary" href="/profile">עריכת פרופיל</Link>
       <form action="/auth/signout" method="post">
