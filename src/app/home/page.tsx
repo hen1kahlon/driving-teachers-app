@@ -77,6 +77,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       </div>
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
+      <Link className="btn" href="/videos">סרטונים</Link>
       <Link className="btn" href="/report">איך העסק שלי</Link>
       <Link className="btn" href="/accountant">חבילה לרואה החשבון</Link>
       <Link className="btn secondary" href="/support">עזרה מהתמיכה</Link>
