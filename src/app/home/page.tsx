@@ -77,6 +77,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       </div>
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
+      <Link className="btn" href="/leads">פניות</Link>
       <Link className="btn" href="/videos">סרטונים</Link>
       <Link className="btn" href="/social">חיבור רשתות</Link>
       <Link className="btn" href="/plan">החבילה שלי</Link>
