@@ -87,7 +87,7 @@ async function gate(who: Who, id: string, scope?: "expenses" | "income" | "accou
 }
 
 beforeAll(async () => {
-  const [ea, eb, e1, e2] = [testEmail("slA"), testEmail("slB"), testEmail("slad1"), testEmail("slad2")];
+  const [ea, eb, e1, e2] = [testEmail("sla"), testEmail("slb"), testEmail("slad1"), testEmail("slad2")];
   await allowEmails([ea, eb, e1, e2]);
   a = await signUp(ea);
   b = await signUp(eb);
