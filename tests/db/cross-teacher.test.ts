@@ -37,7 +37,7 @@ beforeAll(async () => {
   await ins("ocr_usage", { teacher_id: T, month, pages: 3 }, "teacher_id");
   await ins("lead_pages", { teacher_id: T, enabled: true }, "teacher_id");
   await ins("leads", { teacher_id: T, first_name: "דנה", phone: "0501234567", license: "A2" });
-  for (const bucket of BUCKETS) await svc.storage.from(bucket).upload(`${T}/probe.bin`, new Uint8Array([1, 2, 3]), { upsert: true });
+  for (const bucket of BUCKETS) await svc.storage.from(bucket).upload(`${T}/probe.bin`, new Uint8Array([1, 2, 3]), { upsert: true, contentType: bucket === "teacher-videos" ? "video/mp4" : "application/octet-stream" });
 });
 
 afterAll(async () => {
