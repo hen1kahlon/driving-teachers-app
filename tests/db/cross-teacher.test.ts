@@ -96,7 +96,7 @@ describe("private files", () => {
       expect((await service().storage.from(bucket).download(`${a.id}/probe.bin`)).error).toBeNull();
     });
     it(`${bucket}: another teacher cannot upload into A's folder`, async () => {
-      const r = await b.client.storage.from(bucket).upload(`${a.id}/evil.bin`, new Uint8Array([9]));
+      const r = await b.client.storage.from(bucket).upload(`${a.id}/evil.bin`, new Uint8Array([9]), { contentType: bucket === "teacher-videos" ? "video/mp4" : "application/octet-stream" });
       expect(r.error).not.toBeNull();
     });
   }
