@@ -92,7 +92,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 {(Object.keys(STATUS_HE) as Status[]).map((s) => <option key={s} value={s}>{STATUS_HE[s]}</option>)}
               </select>
               <button className="btn secondary" name="intent" value="status" type="submit">עדכון סטטוס</button>
-              <button className="btn secondary" name="intent" value="delete" type="submit">מחיקה</button>
+              <button className="btn secondary" name="intent" value="delete" type="submit">מחיקה (ביקש/ה שלא אפנה)</button>
             </form>
           </div>
         ))}

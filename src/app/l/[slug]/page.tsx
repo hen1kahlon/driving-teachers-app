@@ -50,8 +50,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </label>
         <label>ימים ושעות נוחים<input name="preferredTimes" maxLength={120} /></label>
         <label><input type="checkbox" name="isMinor" /> אני מתחת לגיל 18 (יידרש גם אישור הורה)</label>
-        <label><input type="checkbox" name="consent" required /> מאשר/ת שיחזרו אליי בטלפון או בוואטסאפ בעניין הלימוד</label>
-        <p className="muted">נשמור רק את הפרטים האלה, ולא נשתף אותם. אם לא תתחילו ללמוד, הם יימחקו אחרי {page.retention_days} ימים.</p>
+        <label><input type="checkbox" name="consent" required /> מאשר/ת שיחזרו אליי בטלפון או בוואטסאפ בעניין הפנייה הזו בלבד</label>
+        <p className="muted">נשמור רק את הפרטים האלה, לא נשתף אותם ולא נשלח הודעות שיווק. אם לא תתחילו ללמוד, הם יימחקו אחרי {page.retention_days} ימים. <a href="/privacy">מדיניות פרטיות</a></p>
         <button className="btn" type="submit">שליחה</button>
       </form>
     </main>

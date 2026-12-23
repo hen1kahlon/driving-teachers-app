@@ -16,7 +16,7 @@ export type Theory = (typeof THEORY)[number];
 export const THEORY_HE: Record<Theory, string> = { done: "עברתי תיאוריה", studying: "לומד/ת תיאוריה", not_started: "עוד לא התחלתי", unknown: "לא יודע/ת" };
 export const STATUSES = ["new", "contacted", "lesson", "closed"] as const;
 export type Status = (typeof STATUSES)[number];
-export const STATUS_HE: Record<Status, string> = { new: "חדשה", contacted: "יצרתי קשר", lesson: "נקבע שיעור", closed: "לא התקדם" };
+export const STATUS_HE: Record<Status, string> = { new: "חדשה", contacted: "נפתחה שיחה", lesson: "נקבע שיעור", closed: "לא התקדם" };
 
 export function sourceFrom(raw: unknown): Source {
   const s = typeof raw === "string" ? raw.toLowerCase() : "";
@@ -72,7 +72,7 @@ export function waLink(localPhone: string, text: string): string {
 
 export function replyText(opts: { firstName: string; teacherName: string; license: License; isMinor: boolean }): string {
   const what = LICENSE_HE[opts.license];
-  const base = `היי ${opts.firstName}, כאן ${opts.teacherName}. קיבלתי את הפנייה שלך (${what}). נעים להכיר! מתי נוח לך לדבר?`;
+  const base = `היי ${opts.firstName}, כאן ${opts.teacherName}. קיבלתי את הפנייה שלך (${what}). נעים להכיר! מתי נוח לך לדבר? אם לא רלוונטי, כתוב/י "לא מעוניין" ולא אפנה שוב.`;
   return opts.isMinor ? `${base} מאחר שמדובר בגיל מתחת ל-18, נצטרך גם לדבר עם ההורה.` : base;
 }
 
