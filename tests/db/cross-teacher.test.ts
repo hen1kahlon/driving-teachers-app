@@ -48,6 +48,17 @@ afterAll(async () => {
 
 const OWNED = ["expense_uploads", "expense_pages", "income_reports", "income_lines", "accountant_packages", "videos", "video_posts", "social_accounts", "support_grants", "ocr_usage", "lead_pages", "leads"];
 
+describe("positive control: teacher A does see their own data (otherwise 'blocked for everyone' would also pass)", () => {
+  for (const table of OWNED) {
+    it(`${table}: A reads their own row`, async () => {
+      const mine = rows.find((r) => r.table === table)!;
+      const { data, error } = await a.client.from(table).select("*").eq(mine.idCol, mine.id);
+      expect(error).toBeNull();
+      expect(data).toHaveLength(1);
+    });
+  }
+});
+
 describe("another teacher and a signed-out visitor see nothing of teacher A", () => {
   for (const table of OWNED) {
     it(`${table}: cannot read`, async () => {
