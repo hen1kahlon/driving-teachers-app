@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { revokeSupportGrant } from "@/app/support/actions";
-import { noticeItems, type NoticeRow } from "@/lib/support/notice";
+import { noticeItems, splitNotices, type NoticeRow } from "@/lib/support/notice";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem" });
@@ -18,8 +18,8 @@ export async function SupportNotice() {
     .select("id, scopes, redeemed_at, access_expires_at, revoked_at, teacher_seen_at")
     .not("redeemed_at", "is", null)
     .order("redeemed_at", { ascending: false })
-    .limit(10);
-  const items = noticeItems((data ?? []) as NoticeRow[]);
+    .limit(50);
+  const { shown: items, more } = splitNotices(noticeItems((data ?? []) as NoticeRow[]));
   if (!items.length) return null;
   return (
     <div className="support-notice" role="alert">
@@ -45,6 +45,11 @@ export async function SupportNotice() {
           </div>
         </div>
       ))}
+      {more > 0 && (
+        <div className="support-notice-item">
+          <a href="/support">ועוד {more} כניסות של התמיכה שלא סומנו. לפתיחת יומן הגישה</a>
+        </div>
+      )}
     </div>
   );
 }

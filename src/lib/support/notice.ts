@@ -43,5 +43,12 @@ export function noticeItems(rows: NoticeRow[], now = new Date()): NoticeItem[] {
       endsAt: g.revoked_at && new Date(g.revoked_at) < new Date(g.access_expires_at) ? g.revoked_at : g.access_expires_at,
     });
   }
-  return out.sort((x, y) => (x.enteredAt < y.enteredAt ? 1 : -1)).slice(0, 5);
+  return out.sort((x, y) => (x.enteredAt < y.enteredAt ? 1 : -1));
+}
+
+export const NOTICE_LIMIT = 5;
+
+/** Up to NOTICE_LIMIT sessions are shown in full; the rest are counted, never dropped silently. */
+export function splitNotices(items: NoticeItem[]): { shown: NoticeItem[]; more: number } {
+  return { shown: items.slice(0, NOTICE_LIMIT), more: Math.max(0, items.length - NOTICE_LIMIT) };
 }

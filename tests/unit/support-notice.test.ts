@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noticeItems, type NoticeRow } from "@/lib/support/notice";
+import { noticeItems, splitNotices, type NoticeRow } from "@/lib/support/notice";
 
 const NOW = new Date("2026-12-24T10:00:00Z");
 const iso = (mins: number) => new Date(NOW.getTime() + mins * 60_000).toISOString();
@@ -41,5 +41,15 @@ describe("support notice", () => {
   it("shows no student data: only areas and times", () => {
     const [n] = noticeItems([row({ scopes: ["expenses", "income", "accountant"] })], NOW);
     expect(Object.keys(n).sort()).toEqual(["active", "areas", "canCancel", "endsAt", "enteredAt", "id", "needsAck"]);
+  });
+
+  it("more than five unseen sessions are counted, not dropped", () => {
+    const rows = Array.from({ length: 8 }, (_, i) => row({ id: `g${i}`, redeemed_at: iso(-1000 + i), access_expires_at: iso(-900 + i) }));
+    const all = noticeItems(rows, NOW);
+    expect(all).toHaveLength(8);
+    const { shown, more } = splitNotices(all);
+    expect(shown).toHaveLength(5);
+    expect(more).toBe(3);
+    expect(splitNotices(all.slice(0, 2))).toMatchObject({ more: 0 });
   });
 });
