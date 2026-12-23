@@ -12,6 +12,7 @@ const ACTION_HE: Record<string, string> = {
   "support.redeemed": "התמיכה הזינה את הקוד והתחברה",
   "support.revoked": "הגישה בוטלה",
   "support.viewed": "התמיכה צפתה באזור",
+  "support.notice.seen": "ראית את ההתראה על כניסת התמיכה",
 };
 const REASON_HE: Record<string, string> = { teacher: "על ידך", replaced: "נסגר כי נוצר קוד חדש", admin: "על ידי התמיכה" };
 const fmtTime = (iso: string) =>
