@@ -122,8 +122,9 @@ async function callPublisher() {
   if (!process.env.APP_URL || !process.env.CRON_SECRET || Date.now() - lastPublishCall < 60_000) return;
   lastPublishCall = Date.now();
   try {
-    const r = await fetch(`${process.env.APP_URL}/api/publish/run`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+    const r = await fetch(`${process.env.APP_URL}/api/publish/run`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" });
     if (!r.ok) log("publisher.call_failed", { code: r.status });
+    await fetch(`${process.env.APP_URL}/api/leads/purge`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" }).catch(() => undefined);
   } catch { log("publisher.call_failed", { code: "network" }); }
 }
 

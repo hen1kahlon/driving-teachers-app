@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/auth/callback", "/privacy"];
+const PUBLIC_PATHS = ["/", "/login", "/auth/callback", "/privacy", "/api/leads", "/api/leads/purge", "/api/publish/run"];
+// The public inquiry page of a teacher (/l/<slug>). The two api routes above check their own secret or validation.
+const isPublic = (path: string) => PUBLIC_PATHS.includes(path) || /^\/l\/[a-f0-9]{10}$/.test(path);
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -28,7 +30,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
 
-  if (!signedIn && !PUBLIC_PATHS.includes(path)) {
+  if (!signedIn && !isPublic(path)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
