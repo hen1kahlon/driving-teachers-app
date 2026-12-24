@@ -1,0 +1,184 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { URL as SUPA_URL, PUBLISHABLE, SECRET, allowEmails, anon, deleteUsers, service, signUp, testEmail } from "./helpers";
+import { hashWithServerKey } from "@/lib/support/service";
+
+/** The two alerts that close the email circle: the old address after an address change, and the admin after a final failure. */
+vi.mock("server-only", () => ({}));
+process.env.NEXT_PUBLIC_SUPABASE_URL = SUPA_URL;
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE;
+process.env.SUPABASE_SECRET_KEY = SECRET;
+process.env.ENCRYPTION_MASTER_KEY = Buffer.alloc(32, 7).toString("base64");
+process.env.APP_URL = "https://app.example";
+
+const svc = service();
+let teacher: { id: string }, admin: { id: string };
+let oldMail = "", newMail = "";
+type M = { to: string; subject: string; text: string; idempotencyKey: string };
+const sent: M[] = [];
+let mode: "ok" | "fail" = "ok";
+const mailer = async (m: M) => {
+  if (mode === "fail") return { ok: false as const, code: "http_500" };
+  sent.push(m);
+  return { ok: true as const, id: `msg-${sent.length}` };
+};
+const reset = async () => {
+  await svc.from("email_change_notices").delete().eq("teacher_id", teacher.id);
+  await svc.from("support_notifications").delete().eq("teacher_id", teacher.id);
+  sent.length = 0; mode = "ok";
+};
+async function failedAlert(): Promise<string> {
+  const code = String(Math.floor(10_000_000 + Math.random() * 89_999_999));
+  const { data } = await svc.from("support_grants").insert({ teacher_id: teacher.id, code_hash: hashWithServerKey(code), scopes: ["expenses"] }).select("id").single();
+  await svc.rpc("redeem_support_grant", { p_hash: hashWithServerKey(code), p_admin: admin.id });
+  await svc.from("support_notifications").update({ status: "failed", error_code: "http_500" }).eq("grant_id", data!.id);
+  return data!.id as string;
+}
+
+beforeAll(async () => {
+  oldMail = testEmail("mao");
+  newMail = testEmail("man");
+  const adminMail = testEmail("maa");
+  await allowEmails([oldMail, newMail, adminMail]);
+  teacher = await signUp(oldMail);
+  admin = await signUp(adminMail);
+  await svc.auth.admin.updateUserById(teacher.id, { email_confirm: true });
+});
+afterAll(async () => { await deleteUsers([teacher.id, admin.id]); });
+
+describe("notice to the old address", () => {
+  it("is queued by the change itself, with a masked new address and the old address kept only until sent", async () => {
+    await reset();
+    await svc.auth.admin.updateUserById(teacher.id, { email: newMail, email_confirm: true });
+    const { data } = await svc.from("email_change_notices").select("*").eq("teacher_id", teacher.id);
+    expect(data).toHaveLength(1);
+    expect(data![0]).toMatchObject({ status: "pending", old_email: oldMail });
+    expect(data![0].new_email_hint).toBe(`${newMail[0]}***@example.com`);
+    expect(data![0].new_email_hint).not.toContain(newMail);
+    // change back so the next tests start from the old address
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
+    await reset();
+  });
+
+  it("is sent once to the OLD address, then the old address is erased from the queue", async () => {
+    await reset();
+    await svc.auth.admin.updateUserById(teacher.id, { email: newMail, email_confirm: true });
+    const { runEmailChangeNotices } = await import("@/lib/support/mail");
+    expect(await runEmailChangeNotices(mailer)).toEqual({ sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe(oldMail);
+    expect(sent[0].text).not.toContain(newMail);
+    const { data } = await svc.from("email_change_notices").select("*").eq("teacher_id", teacher.id).single();
+    expect(data).toMatchObject({ status: "sent", old_email: null, attempts: 1 });
+    expect(await runEmailChangeNotices(mailer)).toEqual({ sent: 0, failed: 0 });
+    expect(sent).toHaveLength(1);
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
+    await reset();
+  });
+
+  it("a provider failure is retried, and after 5 attempts it is closed, the address erased and the failure logged", async () => {
+    await reset();
+    await svc.auth.admin.updateUserById(teacher.id, { email: newMail, email_confirm: true });
+    const { runEmailChangeNotices } = await import("@/lib/support/mail");
+    mode = "fail";
+    for (let i = 0; i < 5; i++) {
+      expect(await runEmailChangeNotices(mailer)).toEqual({ sent: 0, failed: 1 });
+      await svc.from("email_change_notices").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("teacher_id", teacher.id);
+    }
+    expect(await runEmailChangeNotices(mailer)).toEqual({ sent: 0, failed: 0 });
+    const { data } = await svc.from("email_change_notices").select("*").eq("teacher_id", teacher.id).single();
+    expect(data).toMatchObject({ status: "failed", old_email: null, attempts: 5 });
+    const { data: log } = await svc.from("audit_log").select("action").eq("teacher_id", teacher.id).eq("action", "account.email_change_notice.failed");
+    expect(log!.length).toBeGreaterThanOrEqual(1);
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
+    await reset();
+  });
+
+  it("three senders at the same moment: one email", async () => {
+    await reset();
+    await svc.auth.admin.updateUserById(teacher.id, { email: newMail, email_confirm: true });
+    const { runEmailChangeNotices } = await import("@/lib/support/mail");
+    await Promise.all([runEmailChangeNotices(mailer), runEmailChangeNotices(mailer), runEmailChangeNotices(mailer)]);
+    expect(sent).toHaveLength(1);
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
+    await reset();
+  });
+
+  it("an address that was never verified gets no notice, and a change to the same address (other letter case) gets none", async () => {
+    await reset();
+    const mail = testEmail("mau");
+    await allowEmails([mail]);
+    const u = await signUp(mail);
+    await svc.auth.admin.updateUserById(u.id, { email: testEmail("mav"), email_confirm: false });
+    const { data } = await svc.from("email_change_notices").select("id").eq("teacher_id", u.id);
+    await deleteUsers([u.id]);
+    expect(data ?? []).toHaveLength(0);
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail.toUpperCase(), email_confirm: true });
+    const { data: same } = await svc.from("email_change_notices").select("id").eq("teacher_id", teacher.id);
+    expect(same ?? []).toHaveLength(0);
+    await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
+  });
+
+  it("the queue cannot be read or written by a teacher or by a visitor", async () => {
+    const { client } = await signUp(testEmail("mat"));
+    expect((await client.from("email_change_notices").select("id")).data ?? []).toHaveLength(0);
+    expect((await client.from("email_change_notices").insert({ teacher_id: teacher.id, old_email: "x@example.com", new_email_hint: "x***@y.com" })).error).not.toBeNull();
+    expect((await anon().from("email_change_notices").select("id")).error).not.toBeNull();
+  });
+});
+
+describe("alert to the admin", () => {
+  it("one email per failed alert, with no name and no address, and never twice", async () => {
+    await reset();
+    process.env.ADMIN_ALERT_EMAIL = "owner@example.org";
+    const g = await failedAlert();
+    const { runAdminAlerts } = await import("@/lib/support/mail");
+    expect(await runAdminAlerts(mailer)).toEqual({ sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("owner@example.org");
+    expect(sent[0].idempotencyKey).toBe(`adminalert-${g}`);
+    expect(sent[0].text).not.toContain(oldMail);
+    expect(await runAdminAlerts(mailer)).toEqual({ sent: 0, failed: 0 });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("without an admin address nothing is sent and nothing is marked as sent", async () => {
+    await reset();
+    process.env.ADMIN_ALERT_EMAIL = "";
+    const g = await failedAlert();
+    const { runAdminAlerts } = await import("@/lib/support/mail");
+    expect(await runAdminAlerts(mailer)).toEqual({ sent: 0, failed: 0 });
+    const { data } = await svc.from("support_notifications").select("admin_alerted_at, admin_alert_attempts").eq("grant_id", g).single();
+    expect(data).toEqual({ admin_alerted_at: null, admin_alert_attempts: 0 });
+  });
+
+  it("a provider failure is retried at most 5 times, and the row stays visible on the admin page", async () => {
+    await reset();
+    process.env.ADMIN_ALERT_EMAIL = "owner@example.org";
+    const g = await failedAlert();
+    const { runAdminAlerts } = await import("@/lib/support/mail");
+    mode = "fail";
+    for (let i = 0; i < 5; i++) {
+      expect(await runAdminAlerts(mailer)).toEqual({ sent: 0, failed: 1 });
+      await svc.from("support_notifications").update({ admin_alert_next_at: new Date(Date.now() - 1000).toISOString() }).eq("grant_id", g);
+    }
+    expect(await runAdminAlerts(mailer)).toEqual({ sent: 0, failed: 0 });
+    const { data } = await svc.from("support_notifications").select("status, admin_alerted_at").eq("grant_id", g).single();
+    expect(data).toEqual({ status: "failed", admin_alerted_at: null });
+  });
+
+  it("three senders at the same moment: one email", async () => {
+    await reset();
+    process.env.ADMIN_ALERT_EMAIL = "owner@example.org";
+    await failedAlert();
+    const { runAdminAlerts } = await import("@/lib/support/mail");
+    await Promise.all([runAdminAlerts(mailer), runAdminAlerts(mailer), runAdminAlerts(mailer)]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("the failed list on the admin page is for an admin with two-factor only, and has no names", async () => {
+    const { client } = await signUp(testEmail("mad"));
+    const r = await client.rpc("admin_failed_support_notifications");
+    expect(r.error).not.toBeNull();
+    expect((await client.rpc("claim_admin_alert")).error).not.toBeNull(); // the sender function is not callable by a teacher either
+  });
+});

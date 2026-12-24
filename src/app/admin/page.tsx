@@ -26,14 +26,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   await requireAdmin();
   const supabase = await createClient();
   // Operational data only: these functions return counts and statuses, never content.
-  const [teachers, income, expenses, packages, grants, statuses] = await Promise.all([
+  const [teachers, income, expenses, packages, grants, statuses, failedAlerts] = await Promise.all([
     supabase.rpc("admin_list_teachers"),
     supabase.rpc("admin_income_stats"),
     supabase.rpc("admin_expense_stats"),
     supabase.rpc("admin_package_stats"),
     supabase.rpc("admin_open_support_grants"),
     supabase.rpc("admin_teacher_status"),
+    supabase.rpc("admin_failed_support_notifications"),
   ]);
+  const failed = (failedAlerts.data ?? []) as { grant_id: string; failed_since: string; error_code: string | null }[];
   const suspendedIds = new Set(((statuses.data ?? []) as { user_id: string; suspended: boolean }[]).filter((x) => x.suspended).map((x) => x.user_id));
   const by = (r: { data: unknown }) => new Map(((r.data ?? []) as Stat[]).map((s) => [s.teacher_id, s]));
   const inc = by(income), exp = by(expenses), pkg = by(packages);
@@ -43,6 +45,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <main>
       <TestBanner />
       <h1>ניהול</h1>
+      {failed.length > 0 && (
+        <div className="card" role="alert">
+          <strong>התראות תמיכה שלא הגיעו למורים ({failed.length})</strong>
+          <p>מורה שהתמיכה נכנסה לחשבון שלו לא קיבל על כך מייל. כדאי לוודא שהמייל של המערכת מוגדר, ולבדוק שהגישה שנפתחה מוכרת למורה.</p>
+          <ul>
+            {failed.map((f) => (
+              <li key={f.grant_id}>{fmt(f.failed_since)} · קוד שגיאה: {f.error_code ?? "לא ידוע"}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {sp.ended && <p className="ok" role="status">הגישה הסתיימה.</p>}
       {sp.saved && <p className="ok" role="status">נשמר.</p>}
       <div className="row">

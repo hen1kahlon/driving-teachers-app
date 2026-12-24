@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { runSupportMails } from "@/lib/support/mail";
+import { runAdminAlerts, runEmailChangeNotices, runSupportMails } from "@/lib/support/mail";
 
 /** Called every minute by the scheduler (the worker). Protected by the same shared secret as the publisher. */
 export async function POST(request: NextRequest) {
@@ -9,6 +9,10 @@ export async function POST(request: NextRequest) {
   if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
-  return NextResponse.json(await runSupportMails());
+  // Order matters: the teacher alerts first, then the admin hears about the ones that just failed for good.
+  const support = await runSupportMails();
+  const emailChange = await runEmailChangeNotices();
+  const admin = await runAdminAlerts();
+  return NextResponse.json({ ...support, emailChange, admin });
 }
 export const GET = POST;
