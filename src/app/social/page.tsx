@@ -18,7 +18,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   if (!(await signedInTeacher())) redirect("/login");
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase.from("social_accounts").select("id, platform, display_name, status").order("created_at");
+  const { data } = await supabase.from("social_accounts").select("id, platform, display_name, status").neq("status", "disconnected").order("created_at");
   return (
     <main>
       <TestBanner />

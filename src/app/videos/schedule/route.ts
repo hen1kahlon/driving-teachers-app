@@ -6,7 +6,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 export async function POST(request: NextRequest) {
   const who = await teacherFromRequest(request);
   if ("response" in who) return who.response;
-  const b = (await request.json().catch(() => null)) as { videoId?: unknown; accountIds?: unknown; caption?: unknown; at?: unknown } | null;
+  const b = (await request.json().catch(() => null)) as { videoId?: unknown; accountIds?: unknown; caption?: unknown; at?: unknown; consent?: unknown } | null;
   const caption = typeof b?.caption === "string" ? b.caption.trim().slice(0, 2200) : "";
   const at = typeof b?.at === "string" ? new Date(b.at) : null;
   const ids = Array.isArray(b?.accountIds) ? (b!.accountIds as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 8) : [];
@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
     p_accounts: ids,
     p_caption: caption,
     p_at: at.toISOString(),
+    p_consent: b?.consent === true,
   });
   if (error || !data) return NextResponse.json({ error: "failed" }, { status: 500 });
   const res = data as { ok?: boolean; error?: string; inserted?: number };

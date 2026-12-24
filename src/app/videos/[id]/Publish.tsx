@@ -11,7 +11,7 @@ async function post(path: string, body: unknown): Promise<string | null> {
   const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (res.ok) return null;
   const j = (await res.json().catch(() => null)) as { error?: string } | null;
-  return (j?.error && LIMIT_ERRORS[j.error]) || "לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.";
+  return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.";
 }
 
 export function Publish({ videoId, accounts }: { videoId: string; accounts: Account[] }) {
@@ -21,13 +21,14 @@ export function Publish({ videoId, accounts }: { videoId: string; accounts: Acco
   const [at, setAt] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   if (!accounts.length) return <p>כדי לפרסם צריך קודם <a href="/social">לחבר רשת חברתית</a>.</p>;
 
   async function schedule() {
     setBusy(true);
     setMsg(null);
-    const err = await post("/videos/schedule", { videoId, accountIds: picked, caption, at: at ? new Date(at).toISOString() : "" });
+    const err = await post("/videos/schedule", { videoId, accountIds: picked, caption, consent, at: at ? new Date(at).toISOString() : "" });
     setBusy(false);
     if (err) return setMsg(err);
     setPicked([]);
@@ -44,7 +45,8 @@ export function Publish({ videoId, accounts }: { videoId: string; accounts: Acco
       ))}
       <textarea placeholder="טקסט לפוסט (אפשר גם האשטאגים)" value={caption} maxLength={2200} rows={4} onChange={(e) => setCaption(e.target.value)} />
       <label>מתי לפרסם <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
-      <button className="btn" disabled={busy || !picked.length || !at} onClick={schedule}>{busy ? "מתזמן..." : "תזמן פרסום"}</button>
+      <label style={{ display: "block" }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> אני מאשר/ת שכל מי שמופיע בסרטון (תלמיד/ה, הורה של קטין/ה) הסכים לפרסום</label>
+      <button className="btn" disabled={busy || !picked.length || !at || !consent} onClick={schedule}>{busy ? "מתזמן..." : "תזמן פרסום"}</button>
       {msg && <p role="alert">{msg}</p>}
     </div>
   );

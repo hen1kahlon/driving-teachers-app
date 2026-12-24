@@ -149,14 +149,14 @@ describe("videos and publishing", () => {
     const { POST } = await import("@/app/videos/schedule/route");
     const at = new Date(Date.now() + 3600_000).toISOString();
     as("B");
-    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", at } }))).status).toBe(404);
-    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.bVideo, accountIds: [ids.account], caption: "x", at } }))).status).toBe(400);
+    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", consent: true, at } }))).status).toBe(404);
+    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.bVideo, accountIds: [ids.account], caption: "x", consent: true, at } }))).status).toBe(400);
     as("anon");
-    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", at } }))).status).toBe(401);
+    expect((await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", consent: true, at } }))).status).toBe(401);
     expect((await svc.from("video_posts").select("id").eq("video_id", ids.video2)).data).toHaveLength(0);
     expect((await svc.from("video_posts").select("id").eq("teacher_id", b.id)).data).toHaveLength(0);
     as("A");
-    const ok = await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", at } }));
+    const ok = await POST(req("/videos/schedule", { method: "POST", json: { videoId: ids.video2, accountIds: [ids.account], caption: "x", consent: true, at } }));
     expect(ok.status).toBe(200);
   });
   it("B cannot cancel A's scheduled post; A can", async () => {

@@ -14,7 +14,7 @@ export async function planState(db: SupabaseClient, teacherId: string, now: Date
   if (excludeVideoId) vq = vq.neq("id", excludeVideoId);
   const [{ data: vids }, { count }] = await Promise.all([
     vq,
-    db.from("video_posts").select("id", { count: "exact", head: true }).eq("teacher_id", teacherId).gte("created_at", since).neq("status", "cancelled"),
+    db.from("video_posts").select("id", { count: "exact", head: true }).eq("teacher_id", teacherId).gte("created_at", since).not("status", "in", "(cancelled,failed)"),
   ]);
   const editSeconds = (vids ?? []).reduce((a, v) => a + Number(v.duration_seconds ?? 0), 0);
   return {
