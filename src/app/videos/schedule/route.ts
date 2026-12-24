@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { teacherFromRequest } from "@/lib/expenses/http";
-import { checkPosts } from "@/lib/plans/rules";
-import { planState } from "@/lib/plans/usage";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 /** Schedules an approved video on the chosen accounts. Nothing is sent now; the scheduler sends at the chosen time. */
 export async function POST(request: NextRequest) {
@@ -15,22 +13,18 @@ export async function POST(request: NextRequest) {
   if (!at || Number.isNaN(at.getTime()) || at.getTime() < Date.now() - 60_000) return NextResponse.json({ error: "bad_time" }, { status: 400 });
   if (at.getTime() > Date.now() + 90 * 86_400_000) return NextResponse.json({ error: "too_far" }, { status: 400 });
   if (!ids.length) return NextResponse.json({ error: "no_accounts" }, { status: 400 });
-  const supabase = await createClient(); // Row Level Security: only this teacher's rows are visible
-  const [{ data: video }, { data: accounts }] = await Promise.all([
-    supabase.from("videos").select("id, status").eq("id", typeof b?.videoId === "string" ? b.videoId : "").maybeSingle(),
-    supabase.from("social_accounts").select("id, status").in("id", ids),
-  ]);
-  if (!video) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  if (video.status !== "approved") return NextResponse.json({ error: "not_approved" }, { status: 409 });
-  const ok = (accounts ?? []).filter((a) => a.status === "active");
-  if (!ok.length) return NextResponse.json({ error: "no_accounts" }, { status: 400 });
   const svc = createServiceClient();
-  const plan = await planState(svc, who.teacherId);
-  if (!plan || !plan.active) return NextResponse.json({ error: "plan_inactive" }, { status: 402 });
-  const over = checkPosts(plan.limits, plan.used, ok.length);
-  if (over) return NextResponse.json({ error: over }, { status: 402 });
-  const { error } = await svc.from("video_posts").insert(
-    ok.map((a) => ({ teacher_id: who.teacherId, video_id: video.id, account_id: a.id, caption, scheduled_at: at.toISOString() })),
-  );
-  return error ? NextResponse.json({ error: "failed" }, { status: 500 }) : NextResponse.json({ ok: true, count: ok.length });
+  // One database function does every check and the write together, under a lock per teacher (no race between simultaneous requests).
+  const { data, error } = await svc.rpc("schedule_posts", {
+    p_teacher: who.teacherId,
+    p_video: typeof b?.videoId === "string" ? b.videoId : "00000000-0000-0000-0000-000000000000",
+    p_accounts: ids,
+    p_caption: caption,
+    p_at: at.toISOString(),
+  });
+  if (error || !data) return NextResponse.json({ error: "failed" }, { status: 500 });
+  const res = data as { ok?: boolean; error?: string; inserted?: number };
+  if (res.ok) return NextResponse.json({ ok: true, count: res.inserted ?? 0 });
+  const status = res.error === "plan_inactive" || res.error === "plan_limit_posts" ? 402 : res.error === "not_found" ? 404 : res.error === "not_approved" ? 409 : 400;
+  return NextResponse.json({ error: res.error ?? "failed" }, { status });
 }
