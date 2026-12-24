@@ -58,3 +58,24 @@ export function CancelPost({ id }: { id: string }) {
     <button className="btn secondary" onClick={async () => { await post("/videos/unschedule", { id }); router.refresh(); }}>ביטול</button>
   );
 }
+
+/** A post that got stuck while sending. It may be live: the teacher checks the network and says which. */
+export function ResolvePost({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  async function send(outcome: "published" | "not_published") {
+    setBusy(true);
+    await post("/videos/resolve", { id, outcome });
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <div>
+      <p className="warn">הפרסום נתקע ולא ידוע אם הפוסט עלה. בדוק ברשת עצמה, ואז סמן מה ראית. לא נפרסם אותו שוב לבד, כדי שלא יהיה כפול.</p>
+      <div className="row">
+        <button className="btn secondary" disabled={busy} onClick={() => send("published")}>הפוסט עלה</button>
+        <button className="btn secondary" disabled={busy} onClick={() => send("not_published")}>הפוסט לא עלה</button>
+      </div>
+    </div>
+  );
+}

@@ -148,13 +148,13 @@ describe("one teacher's failure does not touch another's posts", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("a post stuck in publishing for an hour is closed as failed and never sent again; a recent one is left alone", async () => {
+  it("a post stuck in publishing for an hour becomes unknown (it may be live) and is never sent again; a recent one is left alone", async () => {
     await clearPosts();
     const { runDuePosts } = await import("@/lib/social/publish");
     const old = await queue(a.id, vidA, accA, { status: "publishing", claimed_at: new Date(Date.now() - 3_600_000).toISOString() });
     const fresh = await queue(a.id, vidA, accA2, { status: "publishing", claimed_at: new Date().toISOString() });
     await runDuePosts(50, await fakeAdapters());
-    expect(await statusOf(old)).toEqual({ status: "failed", error_code: "stalled" });
+    expect(await statusOf(old)).toEqual({ status: "unknown", error_code: "stalled" });
     expect((await statusOf(fresh)).status).toBe("publishing");
     expect(sent).toHaveLength(0);
   });

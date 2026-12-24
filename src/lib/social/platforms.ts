@@ -5,4 +5,4 @@ export const PLATFORM_HE: Record<Platform, string> = { instagram: "אינסטג�
 export const PROVIDERS = ["meta", "google", "tiktok"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 export const PROVIDER_HE: Record<Provider, string> = { meta: "פייסבוק ואינסטגרם", google: "יוטיוב", tiktok: "טיקטוק" };
-export const POST_STATUS_HE = { queued: "מתוזמן", publishing: "מפרסם...", published: "פורסם", failed: "נכשל", cancelled: "בוטל" } as const;
+export const POST_STATUS_HE = { queued: "מתוזמן", publishing: "מפרסם...", published: "פורסם", failed: "נכשל", cancelled: "בוטל", unknown: "לא ידוע אם פורסם" } as const;
