@@ -23,6 +23,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+#variable_conflict use_column
 begin
   return query
     with g as (
@@ -52,6 +53,7 @@ volatile
 security definer
 set search_path = ''
 as $$
+#variable_conflict use_column
 declare v_id uuid;
 begin
   with dead as (
