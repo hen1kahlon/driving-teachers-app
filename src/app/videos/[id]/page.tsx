@@ -7,7 +7,7 @@ import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platfor
 import { LIMIT_ERRORS } from "@/lib/plans/rules";
 import { STATUS_HE } from "@/lib/video/rules";
 import { Approve } from "./Approve";
-import { CancelPost, Publish } from "./Publish";
+import { CancelPost, Publish, ResolvePost } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
 
 const WAITING = ["uploaded", "transcribing", "render_queued", "rendering"];
@@ -56,6 +56,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
           </div>
           <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${p.error_code}` : ""}</div>
           {p.status === "queued" && <CancelPost id={p.id} />}
+          {p.status === "unknown" && <ResolvePost id={p.id} />}
         </div>
       ))}
       <Link className="btn secondary" href="/videos">חזרה לסרטונים</Link>
