@@ -1,5 +1,6 @@
 "use server";
 
+import { runSupportMails } from "@/lib/support/mail";
 import { redirect } from "next/navigation";
 import { normalizeCode } from "@/lib/support/grant";
 import { audit, currentAdmin, hashWithServerKey } from "@/lib/support/service";
@@ -30,6 +31,8 @@ export async function redeemSupportCode(formData: FormData) {
     redirect("/admin?error=code");
   }
   await audit("support.redeemed", grant.teacher_id, adminId, { grant_id: grant.grant_id, scopes: grant.scopes });
+  // The alert to the teacher is already queued (same step as the redeem). Try to send it now; the scheduler retries if this fails.
+  await runSupportMails().catch(() => undefined);
   redirect(`/admin/support/${grant.grant_id}`);
 }
 

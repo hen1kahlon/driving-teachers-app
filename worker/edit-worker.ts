@@ -126,6 +126,7 @@ async function callPublisher() {
   try {
     const r = await fetch(`${process.env.APP_URL}/api/publish/run`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" });
     if (!r.ok) log("publisher.call_failed", { code: r.status });
+    await fetch(`${process.env.APP_URL}/api/support/mail`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" }).catch(() => undefined);
     await fetch(`${process.env.APP_URL}/api/leads/purge`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" }).catch(() => undefined);
   } catch { log("publisher.call_failed", { code: "network" }); }
 }
