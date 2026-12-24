@@ -62,6 +62,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </ul>
           <form action={ackFailedAlerts}>
+            {failed.map((f) => <input key={f.grant_id} type="hidden" name="grant" value={f.grant_id} />)}
             <button className="btn secondary" type="submit">טיפלתי בזה</button>
           </form>
         </div>

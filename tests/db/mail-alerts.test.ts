@@ -208,7 +208,7 @@ describe("the failed-alert banner stays until handled", () => {
     const mt = testEmail("ackt");
     await allowEmails([mt]);
     const t = await signUp(mt);
-    expect((await t.client.rpc("admin_ack_failed_support_notifications")).error).not.toBeNull();
+    expect((await t.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).error).not.toBeNull();
     expect((await svc.from("support_notifications").select("admin_ack_at").eq("grant_id", gid).single()).data!.admin_ack_at).toBeNull();
     await deleteUsers([t.id]);
   });
@@ -225,11 +225,16 @@ describe("the failed-alert banner stays until handled", () => {
     await ad.client.auth.mfa.challengeAndVerify({ factorId: enroll!.id, code: totp(enroll!.totp.secret) });
     const before = await ad.client.rpc("admin_failed_support_notifications");
     expect((before.data as { grant_id: string }[]).some((r) => r.grant_id === gid)).toBe(true);
-    const n = await ad.client.rpc("admin_ack_failed_support_notifications");
+    const n = await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] });
     expect(n.data).toBeGreaterThanOrEqual(1);
     const after = await ad.client.rpc("admin_failed_support_notifications");
     expect(after.data).toEqual([]);
-    expect((await ad.client.rpc("admin_ack_failed_support_notifications")).data).toBe(0);
+    expect((await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).data).toBe(0);
+    // a failure that came after the page was opened is not closed by an older list
+    const later = await failedAlert();
+    expect((await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).data).toBe(0);
+    const still = await ad.client.rpc("admin_failed_support_notifications");
+    expect((still.data as { grant_id: string }[]).map((r) => r.grant_id)).toEqual([later]);
     const { data: log } = await svc.from("audit_log").select("details").eq("actor_id", ad.id).eq("action", "admin.failed_alerts.acknowledged");
     expect(log).toHaveLength(1);
     await deleteUsers([ad.id]);
