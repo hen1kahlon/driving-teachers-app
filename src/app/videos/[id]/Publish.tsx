@@ -14,7 +14,7 @@ async function post(path: string, body: unknown): Promise<string | null> {
   return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.";
 }
 
-export function Publish({ videoId, accounts }: { videoId: string; accounts: Account[] }) {
+export function Publish({ videoId, accounts, hasUnknown = false }: { videoId: string; accounts: Account[]; hasUnknown?: boolean }) {
   const router = useRouter();
   const [picked, setPicked] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
@@ -38,6 +38,7 @@ export function Publish({ videoId, accounts }: { videoId: string; accounts: Acco
   return (
     <div className="card">
       <h3>פרסום</h3>
+      {hasUnknown && <p className="warn" role="alert">יש לסרטון הזה פוסט שלא ידוע אם עלה. בדוק אותו קודם ברשת וסמן מה ראית, כדי שלא יתפרסם פעמיים.</p>}
       {accounts.map((a) => (
         <label key={a.id} style={{ display: "block" }}>
           <input type="checkbox" checked={picked.includes(a.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /> {PLATFORM_HE[a.platform]} · {a.display_name}
@@ -63,15 +64,17 @@ export function CancelPost({ id }: { id: string }) {
 export function ResolvePost({ id }: { id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [ref, setRef] = useState("");
   async function send(outcome: "published" | "not_published") {
     setBusy(true);
-    await post("/videos/resolve", { id, outcome });
+    await post("/videos/resolve", { id, outcome, ref });
     setBusy(false);
     router.refresh();
   }
   return (
     <div>
       <p className="warn">הפרסום נתקע ולא ידוע אם הפוסט עלה. בדוק ברשת עצמה, ואז סמן מה ראית. לא נפרסם אותו שוב לבד, כדי שלא יהיה כפול.</p>
+      <input placeholder="קישור לפוסט (לא חובה, אם הוא עלה)" value={ref} maxLength={300} onChange={(e) => setRef(e.target.value)} />
       <div className="row">
         <button className="btn secondary" disabled={busy} onClick={() => send("published")}>הפוסט עלה</button>
         <button className="btn secondary" disabled={busy} onClick={() => send("not_published")}>הפוסט לא עלה</button>

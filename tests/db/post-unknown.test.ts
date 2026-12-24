@@ -148,3 +148,60 @@ describe("the teacher says what happened", () => {
     expect((await row(id)).status).toBe("unknown");
   });
 });
+
+describe("an unclear failure while sending is 'unknown', a clear one is 'failed'", () => {
+  const queue = (acc: string) => insert("video_posts", { teacher_id: a.id, video_id: vid, account_id: acc, caption: "q", scheduled_at: ago(60_000), consent_confirmed_at: new Date().toISOString() });
+  const run = async (fn: () => Promise<{ externalPostId: string }>) => {
+    const { runDuePosts } = await import("@/lib/social/publish");
+    await runDuePosts(50, { youtube: fn, instagram: fn, facebook: fn, tiktok: fn } as never);
+  };
+  it("ambiguous adapter error -> unknown, keeps its place, not sent again on the next run", async () => {
+    await clear();
+    const id = await queue(acc1);
+    const { PublishError } = await import("@/lib/social/adapters");
+    let calls = 0;
+    await run(async () => { calls++; throw new PublishError("yt_upload_503", true); });
+    expect(await row(id)).toEqual({ status: "unknown", error_code: "yt_upload_503" });
+    await run(async () => { calls++; return { externalPostId: "x" }; });
+    expect(calls).toBe(1);
+  });
+  it("an unexpected crash after sending -> unknown", async () => {
+    await clear();
+    const id = await queue(acc1);
+    await run(async () => { throw new TypeError("boom"); });
+    expect(await row(id)).toEqual({ status: "unknown", error_code: "unexpected_after_send" });
+  });
+  it("a clear rejection -> failed, and it can be scheduled again", async () => {
+    await clear();
+    const id = await queue(acc1);
+    const { PublishError } = await import("@/lib/social/adapters");
+    await run(async () => { throw new PublishError("yt_upload_400", false); });
+    expect(await row(id)).toEqual({ status: "failed", error_code: "yt_upload_400" });
+  });
+  it("a failure before sending (account not connected) -> failed", async () => {
+    await clear();
+    const id = await queue(acc1);
+    await svc.from("social_accounts").update({ status: "needs_reconnect" }).eq("id", acc1);
+    let calls = 0;
+    await run(async () => { calls++; return { externalPostId: "x" }; });
+    await svc.from("social_accounts").update({ status: "active" }).eq("id", acc1);
+    expect(calls).toBe(0);
+    expect((await row(id)).status).toBe("failed");
+  });
+});
+
+describe("the link the teacher adds", () => {
+  it("'it is up' with a link: the link is saved; it is refused for 'not up' and when too long", async () => {
+    await clear();
+    const id = await stalled(acc1);
+    await svc.rpc("close_stalled_posts");
+    const call = (outcome: string, ref: string | null) => svc.rpc("resolve_unknown_post", { p_teacher: a.id, p_post: id, p_outcome: outcome, p_ref: ref });
+    expect((await call("not_published", "https://x")).data).toEqual({ error: "bad_ref" });
+    expect((await call("published", "a".repeat(301))).data).toEqual({ error: "bad_ref" });
+    expect((await row(id)).status).toBe("unknown");
+    expect((await call("published", "  https://example.com/p/1  ")).data).toEqual({ ok: true });
+    const r = (await svc.from("video_posts").select("external_post_id, published_at").eq("id", id).single()).data!;
+    expect(r.external_post_id).toBe("https://example.com/p/1");
+    expect(r.published_at).not.toBeNull();
+  });
+});

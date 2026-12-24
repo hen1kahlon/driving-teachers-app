@@ -47,7 +47,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
           {v.status === "approved" && <p className="ok">אושר. אפשר לתזמן פרסום.</p>}
         </div>
       )}
-      {v.status === "approved" && <Publish videoId={v.id} accounts={(accounts ?? []) as { id: string; platform: Platform; display_name: string }[]} />}
+      {v.status === "approved" && <Publish hasUnknown={(posts ?? []).some((p) => p.status === "unknown")} videoId={v.id} accounts={(accounts ?? []) as { id: string; platform: Platform; display_name: string }[]} />}
       {(posts ?? []).map((p) => (
         <div className="card" key={p.id}>
           <div className="row">

@@ -12,20 +12,34 @@ export type PublishInput = {
   sleep?: (ms: number) => Promise<void>;
 };
 export type PublishResult = { externalPostId: string };
+/**
+ * `ambiguous` means the network may already have published the post (the request that publishes it got no clear answer).
+ * Such a post is never called "failed" and never sent again: it becomes "unknown" and the teacher checks it.
+ */
 export class PublishError extends Error {
-  constructor(public code: string) { super(code); }
+  constructor(public code: string, public ambiguous = false) { super(code); }
 }
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function json(res: Response, code: string): Promise<Record<string, unknown>> {
+/** `final` marks the request that makes the post public. A server error or no answer there is ambiguous; a clear 4xx rejection is not. */
+async function json(res: Response, code: string, final = false): Promise<Record<string, unknown>> {
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new PublishError(`${code}_${res.status}`);
+  if (!res.ok) throw new PublishError(`${code}_${res.status}`, final && res.status >= 500);
   return body;
 }
+/** Any network failure that no step handles itself is a clear "not sent": only the final steps below treat it as ambiguous. */
+function guarded(i: PublishInput): PublishInput {
+  const real = i.fetch;
+  return { ...i, fetch: (async (...a: Parameters<typeof fetch>) => { try { return await real(...a); } catch { throw new PublishError("network"); } }) as typeof fetch };
+}
+async function call(p: Promise<Response>, code: string, final = false): Promise<Response> {
+  try { return await p; } catch { throw new PublishError(`${code}_network`, final); }
+}
 
-export async function publishInstagram(i: PublishInput): Promise<PublishResult> {
+export async function publishInstagram(raw: PublishInput): Promise<PublishResult> {
+  const i = guarded(raw);
   const sleep = i.sleep ?? wait;
   const created = await json(await i.fetch(`${GRAPH}/${i.externalId}/media`, {
     method: "POST",
@@ -41,15 +55,16 @@ export async function publishInstagram(i: PublishInput): Promise<PublishResult> 
     if (n === 39) throw new PublishError("ig_timeout");
     await sleep(5000);
   }
-  const pub = await json(await i.fetch(`${GRAPH}/${i.externalId}/media_publish`, {
+  const pub = await json(await call(i.fetch(`${GRAPH}/${i.externalId}/media_publish`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${i.token}` },
     body: JSON.stringify({ creation_id: container }),
-  }), "ig_publish");
+  }), "ig_publish", true), "ig_publish", true);
   return { externalPostId: String(pub.id ?? "") };
 }
 
-export async function publishFacebook(i: PublishInput): Promise<PublishResult> {
+export async function publishFacebook(raw: PublishInput): Promise<PublishResult> {
+  const i = guarded(raw);
   const start = await json(await i.fetch(`${GRAPH}/${i.externalId}/video_reels`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${i.token}` },
@@ -58,15 +73,16 @@ export async function publishFacebook(i: PublishInput): Promise<PublishResult> {
   const videoId = String(start.video_id ?? ""), uploadUrl = String(start.upload_url ?? "");
   if (!videoId || !uploadUrl) throw new PublishError("fb_no_session");
   await json(await i.fetch(uploadUrl, { method: "POST", headers: { authorization: `OAuth ${i.token}`, file_url: i.videoUrl } }), "fb_upload");
-  await json(await i.fetch(`${GRAPH}/${i.externalId}/video_reels`, {
+  await json(await call(i.fetch(`${GRAPH}/${i.externalId}/video_reels`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${i.token}` },
     body: JSON.stringify({ upload_phase: "finish", video_id: videoId, video_state: "PUBLISHED", description: i.caption }),
-  }), "fb_finish");
+  }), "fb_finish", true), "fb_finish", true);
   return { externalPostId: videoId };
 }
 
-export async function publishYouTube(i: PublishInput): Promise<PublishResult> {
+export async function publishYouTube(raw: PublishInput): Promise<PublishResult> {
+  const i = guarded(raw);
   const bytes = await i.fetchBytes();
   const title = (i.caption.split("\n")[0] || "סרטון").slice(0, 90);
   const meta = { snippet: { title: `${title} #Shorts`, description: `${i.caption}\n\n#Shorts` }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } };
@@ -78,11 +94,12 @@ export async function publishYouTube(i: PublishInput): Promise<PublishResult> {
   if (!init.ok) throw new PublishError(`yt_init_${init.status}`);
   const location = init.headers.get("location");
   if (!location) throw new PublishError("yt_no_upload_url");
-  const up = await json(await i.fetch(location, { method: "PUT", headers: { "content-type": "video/mp4" }, body: bytes as unknown as BodyInit }), "yt_upload");
+  const up = await json(await call(i.fetch(location, { method: "PUT", headers: { "content-type": "video/mp4" }, body: bytes as unknown as BodyInit }), "yt_upload", true), "yt_upload", true);
   return { externalPostId: String(up.id ?? "") };
 }
 
-export async function publishTikTok(i: PublishInput): Promise<PublishResult> {
+export async function publishTikTok(raw: PublishInput): Promise<PublishResult> {
+  const i = guarded(raw);
   const bytes = await i.fetchBytes();
   const chunk = Math.min(bytes.length, 10 * 1024 * 1024);
   const total = Math.max(1, Math.ceil(bytes.length / chunk));
@@ -99,8 +116,9 @@ export async function publishTikTok(i: PublishInput): Promise<PublishResult> {
   for (let n = 0; n < total; n++) {
     const from = n * chunk, to = Math.min(bytes.length, from + chunk) - 1;
     const part = bytes.subarray(from, to + 1);
-    const res = await i.fetch(data.upload_url, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(part.length), "content-range": `bytes ${from}-${to}/${bytes.length}` }, body: part as unknown as BodyInit });
-    if (!res.ok && res.status !== 206) throw new PublishError(`tt_upload_${res.status}`);
+    const last = n === total - 1;
+    const res = await call(i.fetch(data.upload_url, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(part.length), "content-range": `bytes ${from}-${to}/${bytes.length}` }, body: part as unknown as BodyInit }), "tt_upload", last);
+    if (!res.ok && res.status !== 206) throw new PublishError(`tt_upload_${res.status}`, last && res.status >= 500);
   }
   return { externalPostId: data.publish_id };
 }
