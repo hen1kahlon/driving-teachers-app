@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { allowEmails, deleteUsers, service, signUp, testEmail, totp } from "./helpers";
+import { allowEmails, anon, deleteUsers, service, signUp, testEmail, totp } from "./helpers";
 
 /** The admin dashboard returns counts only, for an admin with two-factor only, and the numbers follow the data. */
 const svc = service();
@@ -22,6 +22,16 @@ beforeAll(async () => {
 afterAll(async () => { await deleteUsers(ids); });
 
 describe("admin_dashboard", () => {
+  it("an anonymous caller and an admin without two-factor cannot call it", async () => {
+    expect((await anon().rpc("admin_dashboard")).error).not.toBeNull();
+    const em = testEmail("dbn");
+    await allowEmails([em]);
+    const n = await signUp(em);
+    ids.push(n.id);
+    await svc.from("user_roles").update({ role: "admin" }).eq("user_id", n.id);
+    await n.client.auth.signInWithPassword({ email: em, password: "Passw0rd!x" });
+    expect((await n.client.rpc("admin_dashboard")).error).not.toBeNull();
+  });
   it("a teacher cannot call it", async () => {
     expect((await teacher.client.rpc("admin_dashboard")).error).not.toBeNull();
   });

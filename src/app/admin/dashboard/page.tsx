@@ -16,7 +16,7 @@ export function attentionItems(a: Dashboard["attention"], emailMissing: boolean)
   if (emailMissing) out.push({ text: "כתובת המייל להתראות מנהל לא מוגדרת (ADMIN_ALERT_EMAIL)", href: "/admin" });
   if (a.failed_alerts > 0) out.push({ text: `${a.failed_alerts} התראות תמיכה שלא הגיעו למורים`, href: "/admin" });
   if (a.posts_unknown > 0) out.push({ text: `${a.posts_unknown} פוסטים שלא ידוע אם עלו (המורה צריך לבדוק ברשת)` });
-  if (a.uploads_stuck > 0) out.push({ text: `${a.uploads_stuck} העלאות תקועות יותר מ-24 שעות` });
+  if (a.uploads_stuck > 0) out.push({ text: `${a.uploads_stuck} העלאות שנשארו במצב "מעלה" יותר מ-24 שעות` });
   if (a.email_notices_failed > 0) out.push({ text: `${a.email_notices_failed} הודעות על שינוי כתובת מייל שלא נשלחו (30 יום אחרונים)` });
   if (a.support_open > 0) out.push({ text: `${a.support_open} גישות תמיכה פתוחות כרגע`, href: "/admin" });
   if (a.near_quota > 0) out.push({ text: `${a.near_quota} מורים קרובים לתקרת החבילה (80% ומעלה)`, href: "/admin/plans" });
@@ -31,12 +31,15 @@ const Num = ({ n, label }: { n: number; label: string }) => (
   </div>
 );
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   await requireAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_dashboard");
   const d = data as Dashboard | null;
   const emailMissing = !(process.env.ADMIN_ALERT_EMAIL ?? "").trim();
+  const updated = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" }).format(new Date());
   const items = d ? attentionItems(d.attention, emailMissing) : [];
 
   return (
@@ -44,6 +47,7 @@ export default async function DashboardPage() {
       <TestBanner />
       <h1>דשבורד ניהול</h1>
       <div className="row"><Link href="/admin">חזרה לניהול</Link></div>
+      <p className="muted">עודכן: {updated} (שעון ישראל). כל כניסה לדף קוראת נתונים חדשים.</p>
       {(error || !d) && <p className="error" role="alert">לא הצלחתי לקרוא את הנתונים.</p>}
       {d && (
         <>
@@ -80,7 +84,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="card">
-            <h2>שימוש החודש</h2>
+            <h2>שימוש החודש (חודש קלנדרי בישראל)</h2>
             <div className="row">
               <Num n={d.usage.edit_minutes} label="דקות עריכה" />
               <Num n={Number(d.usage.posts_scheduled)} label="פרסומים שתוזמנו" />
