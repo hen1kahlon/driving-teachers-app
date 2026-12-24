@@ -49,6 +49,15 @@ describe("adapters", () => {
     expect(await publishTikTok(base(f))).toEqual({ externalPostId: "TT1" });
     expect((calls[1].init!.headers as Record<string, string>)["content-range"]).toBe("bytes 0-24/25");
   });
+  it("tiktok: a 25 MB file goes as 2 chunks, the last one folds in the remainder", async () => {
+    const size = 25 * 1024 * 1024;
+    const { f, calls } = mock([ok({ data: { publish_id: "TT2", upload_url: "https://up/tt" } }), new Response(null, { status: 206 }), new Response(null, { status: 201 })]);
+    expect(await publishTikTok({ ...base(f), fetchBytes: async () => new Uint8Array(size) })).toEqual({ externalPostId: "TT2" });
+    expect(JSON.parse(String(calls[0].init!.body)).source_info.total_chunk_count).toBe(2);
+    const ten = 10 * 1024 * 1024;
+    expect((calls[1].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes 0-${ten - 1}/${size}`);
+    expect((calls[2].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes ${ten}-${size - 1}/${size}`);
+  });
   it("a network refusal becomes a short code", async () => {
     const { f } = mock([ok({}, {}, 401)]);
     await expect(publishFacebook(base(f))).rejects.toBeInstanceOf(PublishError);
@@ -67,6 +76,7 @@ describe("ambiguous failures: the post may already be live", () => {
     await expect(publishInstagram(base(seq("throw")))).rejects.toMatchObject({ code: "ig_publish_network", ambiguous: true });
     await expect(publishInstagram(base(seq(ok({}, {}, 502))))).rejects.toMatchObject({ code: "ig_publish_502", ambiguous: true });
     await expect(publishInstagram(base(seq(ok({}, {}, 400))))).rejects.toMatchObject({ code: "ig_publish_400", ambiguous: false });
+    for (const st of [408, 409, 429]) await expect(publishInstagram(base(seq(ok({}, {}, st))))).rejects.toMatchObject({ code: `ig_publish_${st}`, ambiguous: true });
     await expect(publishInstagram(base(boom))).rejects.toMatchObject({ code: "network", ambiguous: false });
     const { f } = mock([ok({}, {}, 500)]);
     await expect(publishInstagram(base(f))).rejects.toMatchObject({ code: "ig_container_500", ambiguous: false });
@@ -102,5 +112,27 @@ describe("oauth state", () => {
     const s = makeState("t1", "tiktok", 1_000_000);
     expect(readState(s, "t1", "tiktok", 1_000_000 + 9 * 60_000)).toBe(true);
     expect(readState(s, "t1", "tiktok", 1_000_000 + 11 * 60_000)).toBe(false);
+  });
+});
+
+import { validPostLink } from "../../src/lib/social/postlink";
+describe("post link check", () => {
+  it("accepts https links on the network's own domains only", () => {
+    expect(validPostLink("instagram", "https://www.instagram.com/reel/abc/")).toBe(true);
+    expect(validPostLink("youtube", "https://youtu.be/abc")).toBe(true);
+    expect(validPostLink("tiktok", "https://www.tiktok.com/@x/video/1")).toBe(true);
+    expect(validPostLink("facebook", "https://fb.watch/abc")).toBe(true);
+  });
+  it("refuses http, other networks, look-alikes, internal addresses, ports and login parts", () => {
+    expect(validPostLink("instagram", "http://instagram.com/p/1")).toBe(false);
+    expect(validPostLink("instagram", "https://www.tiktok.com/x")).toBe(false);
+    expect(validPostLink("instagram", "https://instagram.com.evil.example/p/1")).toBe(false);
+    expect(validPostLink("instagram", "https://notinstagram.com/p/1")).toBe(false);
+    expect(validPostLink("youtube", "https://localhost/x")).toBe(false);
+    expect(validPostLink("youtube", "https://127.0.0.1/x")).toBe(false);
+    expect(validPostLink("youtube", "https://youtube.com:8443/x")).toBe(false);
+    expect(validPostLink("youtube", "https://user:pw@youtube.com/x")).toBe(false);
+    expect(validPostLink("youtube", "javascript:alert(1)")).toBe(false);
+    expect(validPostLink("other", "https://youtube.com/x")).toBe(false);
   });
 });
