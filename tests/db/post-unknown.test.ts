@@ -41,6 +41,7 @@ beforeAll(async () => {
   acc1 = await mk("puA1");
   acc2 = await mk("puA2");
   const id = crypto.randomUUID();
+  await svc.storage.from("teacher-videos").upload(`${a.id}/${id}/edited.mp4`, new Uint8Array([1, 2, 3]), { contentType: "video/mp4", upsert: true });
   vid = await insert("videos", { id, teacher_id: a.id, file_path: `${a.id}/${id}/raw.mp4`, edited_path: `${a.id}/${id}/edited.mp4`, mime_type: "video/mp4", size_bytes: 3, status: "approved" });
   await svc.from("plans").upsert({ id: "unknown_test", name_he: "בדיקה", price_monthly: null, edit_minutes: 60, posts: 2, sort: 97, active: true });
   await svc.from("subscriptions").update({ plan_id: "unknown_test" }).eq("user_id", a.id);
