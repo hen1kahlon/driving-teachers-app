@@ -57,6 +57,36 @@ describe("adapters", () => {
   });
 });
 
+describe("ambiguous failures: the post may already be live", () => {
+  const boom = (async () => { throw new Error("socket hang up"); }) as unknown as typeof fetch;
+  it("instagram: no answer or a 5xx on the publish step is ambiguous; before it, it is not", async () => {
+    const seq = (last: Response | "throw") => {
+      const answers: (Response | "throw")[] = [ok({ id: "C1" }), ok({ status_code: "FINISHED" }), last];
+      return (async () => { const a = answers.shift(); if (a === "throw" || !a) throw new Error("net"); return a; }) as unknown as typeof fetch;
+    };
+    await expect(publishInstagram(base(seq("throw")))).rejects.toMatchObject({ code: "ig_publish_network", ambiguous: true });
+    await expect(publishInstagram(base(seq(ok({}, {}, 502))))).rejects.toMatchObject({ code: "ig_publish_502", ambiguous: true });
+    await expect(publishInstagram(base(seq(ok({}, {}, 400))))).rejects.toMatchObject({ code: "ig_publish_400", ambiguous: false });
+    await expect(publishInstagram(base(boom))).rejects.toMatchObject({ code: "network", ambiguous: false });
+    const { f } = mock([ok({}, {}, 500)]);
+    await expect(publishInstagram(base(f))).rejects.toMatchObject({ code: "ig_container_500", ambiguous: false });
+  });
+  it("youtube upload and the last tiktok chunk: 5xx or no answer is ambiguous, a 4xx is not", async () => {
+    const yt = (r: Response) => mock([new Response(null, { status: 200, headers: { location: "https://up/yt" } }), r]).f;
+    await expect(publishYouTube(base(yt(ok({}, {}, 503))))).rejects.toMatchObject({ ambiguous: true });
+    await expect(publishYouTube(base(yt(ok({}, {}, 403))))).rejects.toMatchObject({ ambiguous: false });
+    const tt = (r: Response) => mock([ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), r]).f;
+    await expect(publishTikTok(base(tt(new Response(null, { status: 500 }))))).rejects.toMatchObject({ code: "tt_upload_500", ambiguous: true });
+    await expect(publishTikTok(base(tt(new Response(null, { status: 400 }))))).rejects.toMatchObject({ ambiguous: false });
+  });
+  it("facebook finish: 5xx is ambiguous, the start is not", async () => {
+    const { f } = mock([ok({ video_id: "V", upload_url: "https://up/fb" }), ok({}), ok({}, {}, 500)]);
+    await expect(publishFacebook(base(f))).rejects.toMatchObject({ code: "fb_finish_500", ambiguous: true });
+    const { f: f2 } = mock([ok({}, {}, 500)]);
+    await expect(publishFacebook(base(f2))).rejects.toMatchObject({ code: "fb_start_500", ambiguous: false });
+  });
+});
+
 describe("oauth state", () => {
   it("accepts its own state for the same teacher and provider only", async () => {
     const { makeState, readState } = await import("../../src/lib/social/oauth");
