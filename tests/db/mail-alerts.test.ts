@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { URL as SUPA_URL, PUBLISHABLE, SECRET, allowEmails, anon, deleteUsers, service, signUp, testEmail } from "./helpers";
+import { URL as SUPA_URL, PUBLISHABLE, SECRET, allowEmails, anon, deleteUsers, service, signUp, testEmail, totp } from "./helpers";
 import { hashWithServerKey } from "@/lib/support/service";
 
 /** The two alerts that close the email circle: the old address after an address change, and the admin after a final failure. */
@@ -44,6 +44,23 @@ beforeAll(async () => {
   await svc.auth.admin.updateUserById(teacher.id, { email_confirm: true });
 });
 afterAll(async () => { await deleteUsers([teacher.id, admin.id]); });
+
+describe("an address that was never verified gets no notice", () => {
+  it("changing an unverified address queues nothing; changing a verified one does", async () => {
+    const [u0, u1, u2] = [testEmail("unv0"), testEmail("unv1"), testEmail("unv2")];
+    await allowEmails([u0, u1, u2]);
+    const made = await svc.auth.admin.createUser({ email: u0, password: "Passw0rd!x", email_confirm: false });
+    expect(made.error).toBeNull();
+    const id = made.data.user!.id;
+    expect(made.data.user!.email_confirmed_at).toBeFalsy();
+    await svc.auth.admin.updateUserById(id, { email: u1 });
+    expect((await svc.from("email_change_notices").select("id").eq("teacher_id", id)).data).toHaveLength(0);
+    await svc.auth.admin.updateUserById(id, { email_confirm: true });
+    await svc.auth.admin.updateUserById(id, { email: u2 });
+    expect((await svc.from("email_change_notices").select("id").eq("teacher_id", id)).data).toHaveLength(1);
+    await deleteUsers([id]);
+  });
+});
 
 describe("notice to the old address", () => {
   it("is queued by the change itself, with a masked new address and the old address kept only until sent", async () => {
@@ -179,5 +196,47 @@ describe("alert to the admin", () => {
     expect(r.error).not.toBeNull();
     expect((await client.rpc("claim_admin_alert")).error).not.toBeNull(); // the sender function is not callable by a teacher either
     await deleteUsers([id]);
+  });
+});
+
+describe("the failed-alert banner stays until handled", () => {
+  it("an old failure still shows; only an admin can mark it handled; teachers cannot", async () => {
+    await reset();
+    const gid = await failedAlert();
+    await svc.from("support_notifications").update({ created_at: new Date(Date.now() - 90 * 86_400_000).toISOString() }).eq("grant_id", gid);
+    expect((await svc.from("support_notifications").select("admin_ack_at").eq("grant_id", gid).single()).data!.admin_ack_at).toBeNull();
+    const mt = testEmail("ackt");
+    await allowEmails([mt]);
+    const t = await signUp(mt);
+    expect((await t.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).error).not.toBeNull();
+    expect((await svc.from("support_notifications").select("admin_ack_at").eq("grant_id", gid).single()).data!.admin_ack_at).toBeNull();
+    await deleteUsers([t.id]);
+  });
+
+  it("an admin with two-factor sees it, marks it handled once, it disappears and the action is logged", async () => {
+    await reset();
+    const gid = await failedAlert();
+    const am = testEmail("ackadm");
+    await allowEmails([am]);
+    const ad = await signUp(am);
+    await svc.from("user_roles").update({ role: "admin" }).eq("user_id", ad.id);
+    await ad.client.auth.signInWithPassword({ email: am, password: "Passw0rd!x" });
+    const { data: enroll } = await ad.client.auth.mfa.enroll({ factorType: "totp" });
+    await ad.client.auth.mfa.challengeAndVerify({ factorId: enroll!.id, code: totp(enroll!.totp.secret) });
+    const before = await ad.client.rpc("admin_failed_support_notifications");
+    expect((before.data as { grant_id: string }[]).some((r) => r.grant_id === gid)).toBe(true);
+    const n = await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] });
+    expect(n.data).toBeGreaterThanOrEqual(1);
+    const after = await ad.client.rpc("admin_failed_support_notifications");
+    expect(after.data).toEqual([]);
+    expect((await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).data).toBe(0);
+    // a failure that came after the page was opened is not closed by an older list
+    const later = await failedAlert();
+    expect((await ad.client.rpc("admin_ack_failed_support_notifications", { p_grants: [gid] })).data).toBe(0);
+    const still = await ad.client.rpc("admin_failed_support_notifications");
+    expect((still.data as { grant_id: string }[]).map((r) => r.grant_id)).toEqual([later]);
+    const { data: log } = await svc.from("audit_log").select("details").eq("actor_id", ad.id).eq("action", "admin.failed_alerts.acknowledged");
+    expect(log).toHaveLength(1);
+    await deleteUsers([ad.id]);
   });
 });

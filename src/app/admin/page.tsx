@@ -2,7 +2,7 @@ import { TestBanner } from "@/components/TestBanner";
 import { SCOPE_HE, type Scope } from "@/lib/support/grant";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "./guard";
-import { endSupportSession, redeemSupportCode, setSubscription, setSuspended } from "./actions";
+import { ackFailedAlerts, endSupportSession, redeemSupportCode, setSubscription, setSuspended } from "./actions";
 import Link from "next/link";
 
 const ERR: Record<string, string> = {
@@ -35,6 +35,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     supabase.rpc("admin_teacher_status"),
     supabase.rpc("admin_failed_support_notifications"),
   ]);
+  const alertEmailMissing = !(process.env.ADMIN_ALERT_EMAIL ?? "").trim();
   const failed = (failedAlerts.data ?? []) as { grant_id: string; failed_since: string; error_code: string | null }[];
   const suspendedIds = new Set(((statuses.data ?? []) as { user_id: string; suspended: boolean }[]).filter((x) => x.suspended).map((x) => x.user_id));
   const by = (r: { data: unknown }) => new Map(((r.data ?? []) as Stat[]).map((s) => [s.teacher_id, s]));
@@ -45,6 +46,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <main>
       <TestBanner />
       <h1>ניהול</h1>
+      {alertEmailMissing && (
+        <div className="card" role="alert">
+          <strong>כתובת המייל להתראות מנהל לא מוגדרת</strong>
+          <p>בלי כתובת, כשהתראה למורה נכשלת אף אחד לא מקבל על כך מייל, ורק ההודעה כאן מתריעה. להגדיר את ADMIN_ALERT_EMAIL בסביבת הייצור. ההודעה הזו נעלמת רק כשהכתובת מוגדרת.</p>
+        </div>
+      )}
       {failed.length > 0 && (
         <div className="card" role="alert">
           <strong>התראות תמיכה שלא הגיעו למורים ({failed.length})</strong>
@@ -54,6 +61,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <li key={f.grant_id}>{fmt(f.failed_since)} · קוד שגיאה: {f.error_code ?? "לא ידוע"}</li>
             ))}
           </ul>
+          <form action={ackFailedAlerts}>
+            {failed.map((f) => <input key={f.grant_id} type="hidden" name="grant" value={f.grant_id} />)}
+            <button className="btn secondary" type="submit">טיפלתי בזה</button>
+          </form>
         </div>
       )}
       {sp.ended && <p className="ok" role="status">הגישה הסתיימה.</p>}

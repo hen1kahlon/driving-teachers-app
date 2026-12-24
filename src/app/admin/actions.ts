@@ -150,3 +150,13 @@ export async function assignPlan(formData: FormData) {
   const { error } = await db.rpc("admin_set_plan", { p_user: user, p_plan: plan });
   redirect(error ? "/admin/plans?error=input" : "/admin/plans?saved=1");
 }
+
+/** The admin says the failed support alerts were looked at. The database checks admin + two-factor and logs it. */
+export async function ackFailedAlerts(formData: FormData) {
+  const supabase = await createClient();
+  // Only the alerts that were on the page: one that failed after it opened stays visible.
+  const ids = formData.getAll("grant").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  await supabase.rpc("admin_ack_failed_support_notifications", { p_grants: ids });
+  revalidatePath("/admin");
+  redirect("/admin?saved=1");
+}
