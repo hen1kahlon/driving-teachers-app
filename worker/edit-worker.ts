@@ -11,8 +11,6 @@ import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
 import { prepareOverlays } from "./visuals";
 import { planVisuals } from "../src/lib/video/visuals";
-import { checkMinutes } from "../src/lib/plans/rules";
-import { planState } from "../src/lib/plans/usage";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
 
 const BUCKET = "teacher-videos";
@@ -44,11 +42,12 @@ async function transcribe(row: { id: string; teacher_id: string; file_path: stri
     const raw = join(dir, "raw"), mp3 = join(dir, "a.mp3");
     await download(row.file_path, raw);
     const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw])).trim());
-    // Package limit again, now that the real length is known (before anything is paid for).
-    const plan = await planState(db, row.teacher_id, new Date(), row.id);
-    if (!plan || !plan.active) throw new Error("plan_inactive");
-    const over = checkMinutes(plan.limits, plan.used, Number.isFinite(dur) ? dur : 0);
-    if (over) throw new Error(over);
+    // The length is read for free. The minutes are then claimed atomically (one lock per teacher) BEFORE anything is paid for.
+    if (!Number.isFinite(dur) || dur <= 0) throw new Error("bad_duration");
+    const claim = await db.rpc("claim_video_minutes", { p_video: row.id, p_seconds: dur });
+    const c = claim.data as { ok?: boolean; error?: string } | null;
+    if (claim.error || !c) throw new Error("claim_failed");
+    if (!c.ok) throw new Error(c.error ?? "claim_failed");
     await run("ffmpeg", ["-y", "-i", raw, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3]);
     const size = (await stat(mp3)).size;
     if (size > 24 * 1024 * 1024) throw new Error("too_long");
@@ -110,8 +109,11 @@ async function tick(): Promise<boolean> {
   return false;
 }
 
+// Failures that are ours (not the teacher's file): the minutes go back, once.
+const OUR_FAULT = new Set(["claim_failed", "transcribe_http_429", "transcribe_http_500", "transcribe_http_502", "transcribe_http_503", "download_failed", "upload_failed", "ffmpeg_failed", "ffprobe_failed", "failed"]);
 async function fail(id: string, e: unknown) {
   const code = (e instanceof Error ? e.message : "failed").split(":")[0].slice(0, 40);
+  if (OUR_FAULT.has(code)) await db.rpc("refund_video_minutes", { p_video: id });
   await db.from("videos").update({ status: "failed", error_code: code }).eq("id", id);
   log("video.failed", { code });
 }
@@ -128,9 +130,22 @@ async function callPublisher() {
   } catch { log("publisher.call_failed", { code: "network" }); }
 }
 
+let lastPurge = 0;
+/** Once an hour: removes uploads that were started more than 24 hours ago and never finished (rows and files). */
+async function purgeStaleUploads() {
+  if (Date.now() - lastPurge < 3_600_000) return;
+  lastPurge = Date.now();
+  const { data, error } = await db.rpc("purge_stale_uploads");
+  if (error) { log("purge.failed", { code: error.code ?? "db" }); return; }
+  const paths = ((data ?? []) as { file_path: string }[]).map((r) => r.file_path);
+  if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => undefined);
+  log("purge.uploads", { count: paths.length });
+}
+
 async function main() {
   for (;;) {
     await callPublisher();
+    await purgeStaleUploads().catch(() => undefined);
     let worked = false;
     try { worked = await tick(); } catch (e) { log("worker.error", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }); }
     if (!worked) await new Promise((r) => setTimeout(r, 10000));

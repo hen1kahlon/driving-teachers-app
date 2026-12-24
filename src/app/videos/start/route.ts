@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
   const { error } = await supabase.from("videos").insert({
     id, teacher_id: who.teacherId, title: check.title, file_path: path, mime_type: check.type, size_bytes: check.size, status: "uploading",
   });
+  if (error?.code === "53400") return NextResponse.json({ error: "too_many_uploads" }, { status: 429 });
   if (error) return NextResponse.json({ error: "failed" }, { status: 500 });
   const { data, error: signErr } = await createServiceClient().storage.from(VIDEO_BUCKET).createSignedUploadUrl(path);
   if (signErr || !data) {
