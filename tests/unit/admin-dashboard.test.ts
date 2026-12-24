@@ -17,7 +17,7 @@ describe("what needs attention", () => {
     expect(t[0]).toContain("ADMIN_ALERT_EMAIL");
     expect(t.some((x) => x.includes("2 התראות תמיכה"))).toBe(true);
     expect(t.some((x) => x.includes("1 פוסטים שלא ידוע"))).toBe(true);
-    expect(t.some((x) => x.includes("3 העלאות תקועות"))).toBe(true);
+    expect(t.some((x) => x.includes("3 העלאות שנשארו"))).toBe(true);
     expect(t.some((x) => x.includes("4 מורים קרובים"))).toBe(true);
     expect(t.some((x) => x.includes("שער השקה פתוח: KMS"))).toBe(true);
   });
