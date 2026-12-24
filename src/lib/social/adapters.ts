@@ -23,10 +23,13 @@ export class PublishError extends Error {
 const GRAPH = "https://graph.facebook.com/v21.0";
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** At the step that publishes, these answers do not prove the post was refused: server errors, timeout, conflict (a retry may be a duplicate) and rate limit after processing. */
+export const isAmbiguousStatus = (s: number) => s >= 500 || s === 408 || s === 409 || s === 429;
+
 /** `final` marks the request that makes the post public. A server error or no answer there is ambiguous; a clear 4xx rejection is not. */
 async function json(res: Response, code: string, final = false): Promise<Record<string, unknown>> {
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new PublishError(`${code}_${res.status}`, final && res.status >= 500);
+  if (!res.ok) throw new PublishError(`${code}_${res.status}`, final && isAmbiguousStatus(res.status));
   return body;
 }
 /** Any network failure that no step handles itself is a clear "not sent": only the final steps below treat it as ambiguous. */
@@ -102,7 +105,8 @@ export async function publishTikTok(raw: PublishInput): Promise<PublishResult> {
   const i = guarded(raw);
   const bytes = await i.fetchBytes();
   const chunk = Math.min(bytes.length, 10 * 1024 * 1024);
-  const total = Math.max(1, Math.ceil(bytes.length / chunk));
+  // TikTok: a trailing piece under the 5 MB minimum is folded into the last chunk, so the count rounds down.
+  const total = Math.max(1, Math.floor(bytes.length / chunk));
   const init = await json(await i.fetch("https://open.tiktokapis.com/v2/post/publish/video/init/", {
     method: "POST",
     headers: { authorization: `Bearer ${i.token}`, "content-type": "application/json; charset=UTF-8" },
@@ -114,11 +118,11 @@ export async function publishTikTok(raw: PublishInput): Promise<PublishResult> {
   const data = (init.data ?? {}) as { publish_id?: string; upload_url?: string };
   if (!data.upload_url || !data.publish_id) throw new PublishError("tt_no_upload_url");
   for (let n = 0; n < total; n++) {
-    const from = n * chunk, to = Math.min(bytes.length, from + chunk) - 1;
+    const from = n * chunk, to = (n === total - 1 ? bytes.length : from + chunk) - 1;
     const part = bytes.subarray(from, to + 1);
     const last = n === total - 1;
     const res = await call(i.fetch(data.upload_url, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(part.length), "content-range": `bytes ${from}-${to}/${bytes.length}` }, body: part as unknown as BodyInit }), "tt_upload", last);
-    if (!res.ok && res.status !== 206) throw new PublishError(`tt_upload_${res.status}`, last && res.status >= 500);
+    if (!res.ok && res.status !== 206) throw new PublishError(`tt_upload_${res.status}`, last && isAmbiguousStatus(res.status));
   }
   return { externalPostId: data.publish_id };
 }
