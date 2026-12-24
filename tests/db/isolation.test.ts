@@ -45,9 +45,10 @@ describe("launch gate", () => {
     expect(error).not.toBeNull();
   });
 
-  it("all three open tasks are listed and not done", async () => {
+  it("all open tasks are listed and not done", async () => {
     const { data } = await service().from("launch_gates").select("id, done").order("id");
     expect(data).toEqual([
+      { id: "admin_alert_email", done: false },
       { id: "anthropic_zdr", done: false },
       { id: "kms_tel_aviv", done: false },
       { id: "lawyer_review", done: false },
