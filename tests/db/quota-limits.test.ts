@@ -97,11 +97,11 @@ describe("scheduled posts: the monthly cap on posts", () => {
   const schedule = async (videoId: string, accountIds = [account]) => {
     const { POST } = await import("@/app/videos/schedule/route");
     as("B");
-    return POST(jsonReq("/videos/schedule", { videoId, accountIds, caption: "x", at: new Date(Date.now() + 3_600_000).toISOString() }));
+    return POST(jsonReq("/videos/schedule", { videoId, accountIds, caption: "x", consent: true, at: new Date(Date.now() + 3_600_000).toISOString() }));
   };
   const postCount = async () => (await svc.from("video_posts").select("id", { count: "exact", head: true }).eq("teacher_id", b.id).neq("status", "cancelled")).count ?? 0;
   const rpcSchedule = (video: string, at: string, accounts = [account]) =>
-    svc.rpc("schedule_posts", { p_teacher: b.id, p_video: video, p_accounts: accounts, p_caption: "x", p_at: at });
+    svc.rpc("schedule_posts", { p_teacher: b.id, p_video: video, p_accounts: accounts, p_caption: "x", p_at: at, p_consent: true });
 
   it("one after another: the first three go through and the fourth is refused (control)", async () => {
     const codes: number[] = [];
@@ -154,7 +154,7 @@ describe("scheduled posts: the monthly cap on posts", () => {
 
   it("a signed-in teacher cannot call the quota functions directly", async () => {
     const at = new Date(Date.now() + 3_600_000).toISOString();
-    const r1 = await a.client.rpc("schedule_posts", { p_teacher: a.id, p_video: videos[0], p_accounts: [account], p_caption: "", p_at: at });
+    const r1 = await a.client.rpc("schedule_posts", { p_teacher: a.id, p_video: videos[0], p_accounts: [account], p_caption: "", p_at: at, p_consent: true });
     const r2 = await a.client.rpc("claim_video_minutes", { p_video: videos[0], p_seconds: 5 });
     const r3 = await a.client.rpc("refund_video_minutes", { p_video: videos[0] });
     const r4 = await a.client.rpc("purge_stale_uploads");

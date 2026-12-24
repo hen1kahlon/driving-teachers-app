@@ -1,6 +1,5 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 
 export function Disconnect({ id }: { id: string }) {
@@ -10,8 +9,7 @@ export function Disconnect({ id }: { id: string }) {
       className="btn secondary"
       onClick={async () => {
         if (!confirm("לנתק את החשבון? פוסטים מתוזמנים אליו יבוטלו.")) return;
-        const db = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
-        await db.from("social_accounts").delete().eq("id", id);
+        await fetch("/social/disconnect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
         router.refresh();
       }}
     >
