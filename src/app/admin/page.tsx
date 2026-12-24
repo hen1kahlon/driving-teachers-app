@@ -70,6 +70,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {sp.ended && <p className="ok" role="status">הגישה הסתיימה.</p>}
       {sp.saved && <p className="ok" role="status">נשמר.</p>}
       <div className="row">
+        <Link href="/admin/dashboard">דשבורד</Link>
         <Link href="/admin/settings">הגדרות כלליות</Link>
         <Link href="/admin/schools">בתי ספר לנהיגה</Link>
         <Link href="/admin/plans">חבילות מנוי</Link>
