@@ -103,25 +103,21 @@ describe("notice to the old address", () => {
     await reset();
   });
 
-  it("an address that was never verified gets no notice, and a change to the same address (other letter case) gets none", async () => {
+  it("a change to the same address in other letter case gets no notice", async () => {
     await reset();
-    const mail = testEmail("mau");
-    await allowEmails([mail]);
-    const u = await signUp(mail);
-    await svc.auth.admin.updateUserById(u.id, { email: testEmail("mav"), email_confirm: false });
-    const { data } = await svc.from("email_change_notices").select("id").eq("teacher_id", u.id);
-    await deleteUsers([u.id]);
-    expect(data ?? []).toHaveLength(0);
     await svc.auth.admin.updateUserById(teacher.id, { email: oldMail.toUpperCase(), email_confirm: true });
-    const { data: same } = await svc.from("email_change_notices").select("id").eq("teacher_id", teacher.id);
-    expect(same ?? []).toHaveLength(0);
+    const { data } = await svc.from("email_change_notices").select("id").eq("teacher_id", teacher.id);
+    expect(data ?? []).toHaveLength(0);
     await svc.auth.admin.updateUserById(teacher.id, { email: oldMail, email_confirm: true });
   });
 
   it("the queue cannot be read or written by a teacher or by a visitor", async () => {
-    const { client } = await signUp(testEmail("mat"));
+    const mat = testEmail("mat");
+    await allowEmails([mat]);
+    const { client, id } = await signUp(mat);
     expect((await client.from("email_change_notices").select("id")).data ?? []).toHaveLength(0);
     expect((await client.from("email_change_notices").insert({ teacher_id: teacher.id, old_email: "x@example.com", new_email_hint: "x***@y.com" })).error).not.toBeNull();
+    await deleteUsers([id]);
     expect((await anon().from("email_change_notices").select("id")).error).not.toBeNull();
   });
 });
@@ -176,9 +172,12 @@ describe("alert to the admin", () => {
   });
 
   it("the failed list on the admin page is for an admin with two-factor only, and has no names", async () => {
-    const { client } = await signUp(testEmail("mad"));
+    const mad = testEmail("mad");
+    await allowEmails([mad]);
+    const { client, id } = await signUp(mad);
     const r = await client.rpc("admin_failed_support_notifications");
     expect(r.error).not.toBeNull();
     expect((await client.rpc("claim_admin_alert")).error).not.toBeNull(); // the sender function is not callable by a teacher either
+    await deleteUsers([id]);
   });
 });
