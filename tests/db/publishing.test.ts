@@ -141,7 +141,7 @@ describe("one teacher's failure does not touch another's posts", () => {
     await clearPosts();
     const { runDuePosts } = await import("@/lib/social/publish");
     const bad = await queue(b.id, vidB, accA); // B's post pointing at A's account
-    const bad2 = await queue(a.id, vidB, accA); // A's post pointing at B's video
+    const bad2 = await queue(a.id, vidB, accA2); // A's post pointing at B's video
     await runDuePosts(50, await fakeAdapters());
     expect(await statusOf(bad)).toEqual({ status: "failed", error_code: "owner_mismatch" });
     expect(await statusOf(bad2)).toEqual({ status: "failed", error_code: "owner_mismatch" });
