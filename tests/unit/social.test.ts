@@ -58,6 +58,17 @@ describe("adapters", () => {
     expect((calls[1].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes 0-${ten - 1}/${size}`);
     expect((calls[2].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes ${ten}-${size - 1}/${size}`);
   });
+  it("tiktok chunk boundaries: 5 MB, 12 MB and 20 MB", async () => {
+    const MB = 1024 * 1024;
+    for (const [mb, chunks] of [[5, 1], [12, 1], [20, 2]] as const) {
+      const answers = [ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), ...Array.from({ length: chunks - 1 }, () => new Response(null, { status: 206 })), new Response(null, { status: 201 })];
+      const { f, calls } = mock(answers);
+      await publishTikTok({ ...base(f), fetchBytes: async () => new Uint8Array(mb * MB) });
+      expect(JSON.parse(String(calls[0].init!.body)).source_info.total_chunk_count).toBe(chunks);
+      expect(calls).toHaveLength(chunks + 1);
+      expect((calls[chunks].init!.headers as Record<string, string>)["content-range"]).toMatch(new RegExp(`-${mb * MB - 1}/${mb * MB}$`));
+    }
+  });
   it("a network refusal becomes a short code", async () => {
     const { f } = mock([ok({}, {}, 401)]);
     await expect(publishFacebook(base(f))).rejects.toBeInstanceOf(PublishError);
