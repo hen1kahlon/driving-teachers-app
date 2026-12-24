@@ -212,4 +212,26 @@ describe("the failed-alert banner stays until handled", () => {
     expect((await svc.from("support_notifications").select("admin_ack_at").eq("grant_id", gid).single()).data!.admin_ack_at).toBeNull();
     await deleteUsers([t.id]);
   });
+
+  it("an admin with two-factor sees it, marks it handled once, it disappears and the action is logged", async () => {
+    await reset();
+    const gid = await failedAlert();
+    const am = testEmail("ackadm");
+    await allowEmails([am]);
+    const ad = await signUp(am);
+    await svc.from("user_roles").update({ role: "admin" }).eq("user_id", ad.id);
+    await ad.client.auth.signInWithPassword({ email: am, password: "Passw0rd!x" });
+    const { data: enroll } = await ad.client.auth.mfa.enroll({ factorType: "totp" });
+    await ad.client.auth.mfa.challengeAndVerify({ factorId: enroll!.id, code: totp(enroll!.totp.secret) });
+    const before = await ad.client.rpc("admin_failed_support_notifications");
+    expect((before.data as { grant_id: string }[]).some((r) => r.grant_id === gid)).toBe(true);
+    const n = await ad.client.rpc("admin_ack_failed_support_notifications");
+    expect(n.data).toBeGreaterThanOrEqual(1);
+    const after = await ad.client.rpc("admin_failed_support_notifications");
+    expect(after.data).toEqual([]);
+    expect((await ad.client.rpc("admin_ack_failed_support_notifications")).data).toBe(0);
+    const { data: log } = await svc.from("audit_log").select("details").eq("actor_id", ad.id).eq("action", "admin.failed_alerts.acknowledged");
+    expect(log).toHaveLength(1);
+    await deleteUsers([ad.id]);
+  });
 });
