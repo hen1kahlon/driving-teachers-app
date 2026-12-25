@@ -37,6 +37,7 @@ beforeAll(async () => {
   await ins("ocr_usage", { teacher_id: T, month, pages: 3 }, "teacher_id");
   await ins("lead_pages", { teacher_id: T, enabled: true }, "teacher_id");
   await ins("leads", { teacher_id: T, first_name: "דנה", phone: "0501234567", license: "A2" });
+  await ins("tax_filings", { teacher_id: T, kind: "vat", period_start: "2027-01-01", period_end: "2027-02-28" });
   for (const bucket of BUCKETS) await svc.storage.from(bucket).upload(`${T}/probe.bin`, new Uint8Array([1, 2, 3]), { upsert: true, contentType: bucket === "teacher-videos" ? "video/mp4" : "application/octet-stream" });
 });
 
@@ -46,7 +47,7 @@ afterAll(async () => {
   await deleteUsers([a.id, b.id]);
 });
 
-const OWNED = ["expense_uploads", "expense_pages", "income_reports", "income_lines", "accountant_packages", "videos", "video_posts", "social_accounts", "support_grants", "ocr_usage", "lead_pages", "leads"];
+const OWNED = ["expense_uploads", "expense_pages", "income_reports", "income_lines", "accountant_packages", "videos", "video_posts", "social_accounts", "support_grants", "ocr_usage", "lead_pages", "leads", "tax_filings"];
 
 describe("positive control: teacher A does see their own data (otherwise 'blocked for everyone' would also pass)", () => {
   for (const table of OWNED) {
@@ -94,6 +95,7 @@ describe("another teacher and a signed-out visitor see nothing of teacher A", ()
     for (const [table, row] of [
       ["lead_pages", { teacher_id: a.id }],
       ["ocr_usage", { teacher_id: a.id, month: "2026-11-01", pages: 1 }],
+      ["tax_filings", { teacher_id: a.id, kind: "vat", period_start: "2027-03-01", period_end: "2027-03-31" }],
       ["videos", { teacher_id: a.id, file_path: `${a.id}/x`, mime_type: "video/mp4", size_bytes: 1 }],
     ] as const) {
       const r = await b.client.from(table).insert(row);
@@ -129,6 +131,21 @@ describe("a row cannot point at another teacher's file", () => {
     }
     await b.client.from("expense_uploads").delete().eq("id", up.data!.id);
     await b.client.from("income_reports").delete().eq("id", report.data!.id);
+  });
+});
+
+describe("marks of filed reports", () => {
+  const mark = (row: Record<string, unknown>) => b.client.from("tax_filings").insert({ teacher_id: b.id, kind: "vat", ...row });
+  it("a teacher marks once, and can take it back", async () => {
+    const row = { period_start: "2027-01-01", period_end: "2027-01-31" };
+    expect((await mark(row)).error).toBeNull();
+    expect((await mark(row)).error?.code).toBe("23505");
+    await b.client.from("tax_filings").delete().eq("teacher_id", b.id);
+    expect((await b.client.from("tax_filings").select("id")).data).toEqual([]);
+  });
+  it("only whole periods of one or two months", async () => {
+    for (const [period_start, period_end] of [["2027-01-02", "2027-01-31"], ["2027-01-01", "2027-03-31"], ["2027-01-01", "2027-01-30"], ["2027-02-01", "2027-01-31"]])
+      expect((await mark({ period_start, period_end })).error?.code, period_end).toBe("23514");
   });
 });
 
