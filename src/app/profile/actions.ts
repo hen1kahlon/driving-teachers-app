@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { logEvent } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { encryptFields } from "@/lib/teacher-secrets";
-import { profileSchema } from "@/lib/validation";
+import { businessFacts, profileSchema } from "@/lib/validation";
 
 export type ProfileFormState = {
   errors?: Record<string, string>;
@@ -27,11 +27,18 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
     return { errors };
   }
   const p = parsed.data;
+  const b = businessFacts(p);
 
   let enc;
   try {
     enc = await encryptFields(teacherId, {
-      national_id: p.nationalId,
+      national_id: b.businessNumber,
+      owner_id: p.ownerId,
+      business_name: b.businessName,
+      business_street: p.street,
+      business_city: p.city,
+      business_zip: p.zip,
+      tax_file: p.taxFileNumber,
       accountant_name: p.accountantName,
       accountant_email: p.accountantEmail?.toLowerCase(),
     });
@@ -51,6 +58,25 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
     accountant_name_enc: enc.accountant_name ?? null,
     accountant_email_enc: enc.accountant_email ?? null,
     report_period_months: p.reportPeriodMonths,
+    business_type: p.businessType,
+    owner_id_enc: enc.owner_id,
+    business_name_enc: enc.business_name,
+    business_street_enc: enc.business_street,
+    business_city_enc: enc.business_city,
+    business_zip_enc: enc.business_zip ?? null,
+    tax_file_enc: enc.tax_file ?? null,
+    business_opened_on: p.openedOn,
+    vat_period_months: p.vatPeriodMonths,
+    vat_detailed: p.vatDetailed,
+    advance_method: p.advanceMethod,
+    advance_rate: b.advanceRate,
+    advance_period_months: b.advancePeriodMonths,
+    books_basis: p.booksBasis,
+    teaching_vehicles: p.teachingVehicles,
+    teaching_motorcycles: p.teachingMotorcycles,
+    has_employees: p.hasEmployees,
+    filing_access: p.filingAccess,
+    business_confirmed_at: new Date().toISOString(),
   });
   if (error) {
     logEvent({ event: "profile.save", status: "db_failed", code: error.code });

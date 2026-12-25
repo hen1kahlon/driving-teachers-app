@@ -3,12 +3,32 @@
 import { startTransition, useActionState, useState } from "react";
 import { SOFTWARE_OPTIONS } from "@/lib/validation";
 import { saveProfile, type ProfileFormState } from "./actions";
+import { BusinessFields } from "./BusinessFields";
 import { SchoolPicker, type School } from "./SchoolPicker";
 
 export type ProfileValues = {
   fullName: string;
   phone: string;
-  nationalId: string;
+  businessType: string;
+  ownerId: string;
+  dealerNumber: string;
+  companyNumber: string;
+  businessName: string;
+  street: string;
+  city: string;
+  zip: string;
+  openedOn: string;
+  taxFileNumber: string;
+  vatPeriodMonths: string;
+  vatDetailed: string;
+  advanceMethod: string;
+  advanceRate: string;
+  advancePeriodMonths: string;
+  booksBasis: string;
+  teachingVehicles: string;
+  teachingMotorcycles: string;
+  hasEmployees: string;
+  filingAccess: string;
   schoolId: string | null;
   software: string;
   softwareOther: string;
@@ -34,7 +54,7 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
     <form onSubmit={onSubmit} noValidate>
       <div className="card">
         <h2>פרטים אישיים</h2>
-        <label htmlFor="fullName">שם מלא</label>
+        <label htmlFor="fullName">שם פרטי ושם משפחה, כמו בתעודת הזהות</label>
         <input id="fullName" name="fullName" autoComplete="name" defaultValue={initial.fullName} />
         {err.fullName && <p className="error">{err.fullName}</p>}
 
@@ -42,11 +62,13 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
         <input id="phone" name="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" defaultValue={initial.phone} />
         {err.phone && <p className="error">{err.phone}</p>}
 
-        <label htmlFor="nationalId">ת.ז או ח.פ של העסק</label>
-        <input id="nationalId" name="nationalId" dir="ltr" inputMode="numeric" autoComplete="off" defaultValue={initial.nationalId} />
+        <label htmlFor="ownerId">תעודת זהות שלך</label>
+        <input id="ownerId" name="ownerId" dir="ltr" inputMode="numeric" autoComplete="off" defaultValue={initial.ownerId} />
         <p className="muted">נשמר מוצפן. רק את/ה רואה אותו.</p>
-        {err.nationalId && <p className="error">{err.nationalId}</p>}
+        {err.ownerId && <p className="error">{err.ownerId}</p>}
       </div>
+
+      <BusinessFields initial={initial} err={err} />
 
       <div className="card">
         <h2>העבודה שלך</h2>
@@ -91,6 +113,14 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
           <option value="12">פעם בשנה</option>
         </select>
         {err.reportPeriodMonths && <p className="error">{err.reportPeriodMonths}</p>}
+      </div>
+
+      <div className="card">
+        <label htmlFor="detailsConfirmed">
+          <input id="detailsConfirmed" name="detailsConfirmed" type="checkbox" style={{ width: "auto", marginInlineEnd: 8 }} />
+          בדקתי, והפרטים נכונים ותואמים לרישום ברשות המסים
+        </label>
+        {err.detailsConfirmed && <p className="error">{err.detailsConfirmed}</p>}
       </div>
 
       {state.message && <p className="error" role="alert">{state.message}</p>}

@@ -131,6 +131,50 @@ describe("isolation between teachers", () => {
   });
 });
 
+describe("business details", () => {
+  const enc = "v1:a:b:c";
+  const full = {
+    business_type: "company", owner_id_enc: enc, business_name_enc: enc, business_street_enc: enc, business_city_enc: enc,
+    business_opened_on: "2020-01-15", vat_period_months: 2, vat_detailed: "unknown", advance_method: "none", books_basis: "cash",
+    teaching_vehicles: 1, teaching_motorcycles: 0, has_employees: false, filing_access: "smart_card",
+    business_confirmed_at: "2026-12-25T10:00:00Z",
+  };
+  const save = (row: Record<string, unknown>) => t1.client.from("teacher_profiles").update(row).eq("user_id", t1.id);
+
+  it("are refused when a required one is missing, and saved when all are there", async () => {
+    expect((await save({ ...full, owner_id_enc: null })).error).not.toBeNull();
+    expect((await save({ ...full, vat_period_months: null })).error).not.toBeNull();
+    expect((await save({ ...full, teaching_vehicles: 0 })).error).not.toBeNull();
+    expect((await save(full)).error).toBeNull();
+  });
+
+  it("accept only a licensed dealer or a company", async () => {
+    expect((await save({ business_type: "exempt_dealer" })).error).not.toBeNull();
+  });
+
+  it("refuse plain text in the encrypted columns", async () => {
+    for (const col of ["owner_id_enc", "business_name_enc", "business_street_enc", "business_city_enc", "business_zip_enc", "tax_file_enc"]) {
+      expect((await save({ [col]: "plain text" })).error, col).not.toBeNull();
+    }
+  });
+
+  it("keep the advance rate together with its method", async () => {
+    expect((await save({ advance_method: "rate" })).error).not.toBeNull();
+    expect((await save({ advance_method: "none", advance_rate: 3 })).error).not.toBeNull();
+    expect((await save({ advance_method: "rate", advance_rate: 3.5, advance_period_months: 2 })).error).toBeNull();
+  });
+
+  it("cannot be read or changed by another teacher or by the admin", async () => {
+    for (const other of [t2, admin]) {
+      const { data } = await other.client.from("teacher_profiles").select("business_type, owner_id_enc").eq("user_id", t1.id);
+      expect(data).toEqual([]);
+    }
+    await t2.client.from("teacher_profiles").update({ vat_period_months: 1 }).eq("user_id", t1.id);
+    const { data } = await service().from("teacher_profiles").select("vat_period_months").eq("user_id", t1.id).single();
+    expect(data!.vat_period_months).toBe(2);
+  });
+});
+
 describe("driving schools", () => {
   it("teachers cannot insert schools directly", async () => {
     const { error } = await t1.client.from("schools").insert({ name: "ישיר", source: "teacher" });

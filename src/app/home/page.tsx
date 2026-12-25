@@ -15,12 +15,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   if (!teacherId) redirect("/login");
 
   const [{ data: profile }, { data: sub }] = await Promise.all([
-    supabase.from("teacher_profiles").select("full_name, report_period_months, schools(name)").eq("user_id", teacherId).maybeSingle(),
+    supabase.from("teacher_profiles").select("full_name, report_period_months, business_type, schools(name)").eq("user_id", teacherId).maybeSingle(),
     supabase.from("subscriptions").select("status, trial_ends_at").eq("user_id", teacherId).maybeSingle(),
   ]);
   if (!profile) redirect("/onboarding");
+  if (!profile.business_type) redirect("/profile");
 
-  const digest = await loadDigest(profile.report_period_months);
+  const digest = await loadDigest(teacherId, profile.report_period_months);
 
   const { data: lastGrant } = await supabase
     .from("support_grants")
@@ -77,6 +78,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       </div>
       <Link className="btn" href="/income">דוחות הכנסות</Link>
       <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
+      <Link className="btn" href="/deadlines">מועדי דיווח</Link>
       <Link className="btn" href="/leads">פניות</Link>
       <Link className="btn" href="/videos">סרטונים</Link>
       <Link className="btn" href="/social">חיבור רשתות</Link>

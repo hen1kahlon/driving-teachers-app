@@ -3,7 +3,16 @@ import { decryptWithKey, encryptWithKey, generateDataKey } from "@/lib/crypto/en
 import { keyProviderFromEnv } from "@/lib/crypto/key-provider";
 import { createServiceClient } from "@/lib/supabase/server";
 
-export type SecretField = "national_id" | "accountant_name" | "accountant_email";
+export type SecretField =
+  | "national_id" // the business number: dealer number, or ח.פ for a company
+  | "owner_id" // the ת.ז of the person who files
+  | "business_name"
+  | "business_street"
+  | "business_city"
+  | "business_zip"
+  | "tax_file"
+  | "accountant_name"
+  | "accountant_email";
 
 // Per-line fields of income reports use their own context: `${field}:${lineKey}`.
 
