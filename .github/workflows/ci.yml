@@ -17,6 +17,12 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      # The tests run next to the full node_modules. This checks the files that are really deployed.
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only
+      - run: npm run check:bundle
       # Database tests run against the local Supabase stack (Docker is available on the runner).
       - run: npx supabase start
       - name: Export local keys

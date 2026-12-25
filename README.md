@@ -34,6 +34,7 @@ npm run dev                 # http://localhost:3000
 npm test          # הצפנה, אימות טפסים, לוגים בלי מידע אישי
 npm run test:db   # מול Supabase המקומי: בידוד בין מורים, חסימת הרשמה, מנהל עם אימות דו-שלבי, יומן ביקורת
 npm run lint      # בדיקת טיפוסים
+npm run build && npm run check:bundle  # קריאת PDF רק עם הקבצים שעולים לאוויר
 npm run ocr:benchmark  # השוואת Sonnet מול Haiku על קבלות מומצאות (דורש מפתח, עולה סנטים)
 ```
 

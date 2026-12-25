@@ -1,16 +1,18 @@
+import { loadPdfJs } from "@/lib/pdf";
 import { normalizeText } from "./text";
 import type { PdfText } from "./types";
 
 /**
  * Reads the text layer of a PDF with its positions. Runs locally (PDF.js);
  * the file is never sent to any outside service.
- * Throws "not_pdf" when the bytes are not a readable PDF.
+ * Throws "not_pdf" when the bytes are not a readable PDF. Any other error is a
+ * fault on our side and must not be shown as a problem with the teacher's file.
  */
 export async function extractPdfText(bytes: Uint8Array): Promise<PdfText> {
   if (bytes.length < 5 || Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {
     throw new Error("not_pdf");
   }
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { getDocument } = await loadPdfJs();
   const task = getDocument({
       data: new Uint8Array(bytes),
       disableFontFace: true,
