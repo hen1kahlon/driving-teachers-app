@@ -2,11 +2,11 @@
 
 Flow: upload (3א) → worker transcribes (Hebrew, word timestamps) → the teacher sees the transcript, fixes words, picks a style (clean / colorful / minimal) and end-card details (name, city, phone; defaults from the profile) → worker renders → the teacher watches, downloads, or approves. **Nothing is published** (that is 3ג).
 
-Statuses: uploading → uploaded → transcribing → transcript_ready → render_queued → rendering → ready → approved (failed from any worker step; the teacher can retry).
+Statuses: uploading → uploaded → transcribing → transcript_ready → render_queued → rendering → ready → approved (failed from any worker step; the teacher can retry). When the keeping time is over: expired (`videos.md`).
 
 Rendering (`src/lib/video/*`, pure and tested): cut silences longer than 0.6 s (0.12 s padding), 2–4 words per caption with the spoken word in a bright colour, an emoji for a few keywords (motorcycle, car, test, licence, helmet…), 1080x1920, a 3 s end card, ASS subtitles through ffmpeg. Transcript text is stripped of ASS control characters.
 
-Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims jobs by status change so two workers never take one. Logs only codes and counts.
+Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims one job at a time, the longest waiting first, by status change, so two workers never take one (`src/lib/video/queue.ts`). While it works it marks the video once a minute; a video with no sign of life for 15 minutes (the worker crashed) becomes `failed` with code `interrupted`, the minutes go back and the teacher can retry. Once an hour it removes the files of old videos (`videos.md`). Logs only codes and counts.
 
 Cost: transcription about half a cent per minute; the server is a fixed monthly cost. Plans/limits per teacher (monthly minutes) are to be added with the subscription tiers.
 

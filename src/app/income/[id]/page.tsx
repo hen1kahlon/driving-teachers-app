@@ -4,6 +4,7 @@ import { TestBanner } from "@/components/TestBanner";
 import type { CheckResult } from "@/lib/income/checks";
 import { decryptLineNames } from "@/lib/income/ingest";
 import { checkMessage, SOURCE_HE, STATUS_HE } from "@/lib/income/messages";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { deleteReport, markReviewed, setLineCounted } from "./actions";
 
@@ -49,8 +50,8 @@ export default async function ReportPage({
     .order("position");
   const names = flagged?.length ? await decryptLineNames(teacherId, id, flagged) : new Map<number, string>();
 
-  const { data: counted } = await supabase.from("income_lines").select("amount").eq("report_id", id).eq("counted", true);
-  const countedTotal = (counted ?? []).reduce((s, l) => s + Math.round(Number(l.amount) * 100), 0) / 100;
+  const counted = await selectAll<{ amount: string | number }>(() => supabase.from("income_lines").select("id, amount", { count: "exact" }).eq("report_id", id).eq("counted", true));
+  const countedTotal = counted.reduce((s, l) => s + Math.round(Number(l.amount) * 100), 0) / 100;
 
   const deleteThis = deleteReport.bind(null, id);
   const reviewed = markReviewed.bind(null, id);

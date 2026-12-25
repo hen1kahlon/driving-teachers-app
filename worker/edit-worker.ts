@@ -7,8 +7,11 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SCHEDULED_PATHS } from "../src/lib/scheduled";
 import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
+import { claimNextVideo, failLostJobs, withHeartbeat } from "../src/lib/video/queue";
+import { removeExpiredVideos } from "../src/lib/video/retention";
 import { prepareOverlays } from "./visuals";
 import { planVisuals } from "../src/lib/video/visuals";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
@@ -26,6 +29,7 @@ function run(cmd: string, args: string[]): Promise<string> {
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
+    p.on("error", () => reject(new Error(`${cmd}_failed:not_started`))); // without this, a missing ffmpeg stops the whole worker
     p.on("close", (c) => (c === 0 ? resolve(out) : reject(new Error(`${cmd}_failed:${err.slice(-200)}`))));
   });
 }
@@ -85,7 +89,14 @@ async function render(row: { id: string; teacher_id: string; file_path: string; 
     const path = `${row.teacher_id}/${row.id}/edited.mp4`;
     const up = await db.storage.from(BUCKET).upload(path, await readFile(out), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error("upload_failed");
-    await db.from("videos").update({ edited_path: path, status: "ready", error_code: null }).eq("id", row.id);
+    const saved = await db.from("videos").update({ edited_path: path, status: "ready", error_code: null }).eq("id", row.id).select("id");
+    if (saved.error) throw new Error("save_failed");
+    if (!saved.data.length) {
+      // The teacher deleted the video while it was being edited: the new file must not stay behind.
+      await db.storage.from(BUCKET).remove([path]);
+      log("video.deleted_while_rendering");
+      return;
+    }
     log("video.rendered", { parts: segs.length });
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -94,23 +105,21 @@ async function render(row: { id: string; teacher_id: string; file_path: string; 
 
 /** Takes one waiting job. The status change is the claim, so two workers never take the same video. */
 async function tick(): Promise<boolean> {
-  const t = await db.from("videos").update({ status: "transcribing" }).eq("status", "uploaded").select("id, teacher_id, file_path").limit(1);
-  if (t.data?.length) {
-    const row = t.data[0];
-    try { await transcribe(row); } catch (e) { await fail(row.id, e); }
+  const t = await claimNextVideo<Parameters<typeof transcribe>[0]>(db, "uploaded", "transcribing", "id, teacher_id, file_path");
+  if (t) {
+    try { await withHeartbeat(db, t.id, "transcribing", () => transcribe(t)); } catch (e) { await fail(t.id, e); }
     return true;
   }
-  const r = await db.from("videos").update({ status: "rendering" }).eq("status", "render_queued").select("*").limit(1);
-  if (r.data?.length) {
-    const row = r.data[0];
-    try { await render(row); } catch (e) { await fail(row.id, e); }
+  const r = await claimNextVideo<Parameters<typeof render>[0]>(db, "render_queued", "rendering", "*");
+  if (r) {
+    try { await withHeartbeat(db, r.id, "rendering", () => render(r)); } catch (e) { await fail(r.id, e); }
     return true;
   }
   return false;
 }
 
 // Failures that are ours (not the teacher's file): the minutes go back, once.
-const OUR_FAULT = new Set(["claim_failed", "transcribe_http_429", "transcribe_http_500", "transcribe_http_502", "transcribe_http_503", "download_failed", "upload_failed", "ffmpeg_failed", "ffprobe_failed", "failed"]);
+const OUR_FAULT = new Set(["claim_failed", "transcribe_http_429", "transcribe_http_500", "transcribe_http_502", "transcribe_http_503", "download_failed", "upload_failed", "save_failed", "ffmpeg_failed", "ffprobe_failed", "failed"]);
 async function fail(id: string, e: unknown) {
   const code = (e instanceof Error ? e.message : "failed").split(":")[0].slice(0, 40);
   if (OUR_FAULT.has(code)) await db.rpc("refund_video_minutes", { p_video: id });
@@ -118,17 +127,18 @@ async function fail(id: string, e: unknown) {
   log("video.failed", { code });
 }
 
-let lastPublishCall = 0;
-/** Asks the web app to send posts whose time has come (once a minute). The app does the sending. */
-async function callPublisher() {
-  if (!process.env.APP_URL || !process.env.CRON_SECRET || Date.now() - lastPublishCall < 60_000) return;
-  lastPublishCall = Date.now();
-  try {
-    const r = await fetch(`${process.env.APP_URL}/api/publish/run`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" });
-    if (!r.ok) log("publisher.call_failed", { code: r.status });
-    await fetch(`${process.env.APP_URL}/api/support/mail`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" }).catch(() => undefined);
-    await fetch(`${process.env.APP_URL}/api/leads/purge`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" }).catch(() => undefined);
-  } catch { log("publisher.call_failed", { code: "network" }); }
+let lastScheduledCall = 0;
+/** Once a minute: asks the web app to send due posts, send waiting mails and delete expired leads. The app does the work. */
+async function callScheduled() {
+  if (!process.env.APP_URL || !process.env.CRON_SECRET || Date.now() - lastScheduledCall < 60_000) return;
+  lastScheduledCall = Date.now();
+  // One job that fails does not stop the others, and every failure is logged (a login redirect counts as a failure).
+  for (const path of SCHEDULED_PATHS) {
+    try {
+      const r = await fetch(`${process.env.APP_URL}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" });
+      if (!r.ok) log("scheduled.call_failed", { path, code: r.status });
+    } catch { log("scheduled.call_failed", { path, code: "network" }); }
+  }
 }
 
 let lastPurge = 0;
@@ -143,14 +153,34 @@ async function purgeStaleUploads() {
   log("purge.uploads", { count: paths.length });
 }
 
+let lastExpiry = 0;
+/** Once an hour: videos whose keeping time is over. The database decides which, the files are removed here. */
+async function expireVideos() {
+  if (Date.now() - lastExpiry < 3_600_000) return;
+  lastExpiry = Date.now();
+  const { videos, files } = await removeExpiredVideos(db, BUCKET);
+  if (videos || files) log("video.expired", { videos, files });
+}
+
+let lastLostCheck = 0;
+/** Once a minute: videos that another run of the worker left in the middle. */
+async function releaseLostJobs() {
+  if (Date.now() - lastLostCheck < 60_000) return;
+  lastLostCheck = Date.now();
+  const count = await failLostJobs(db);
+  if (count) log("video.lost_jobs", { count });
+}
+
 async function main() {
   for (;;) {
-    await callPublisher();
+    await callScheduled();
+    await releaseLostJobs().catch(() => log("video.lost_jobs_failed"));
     await purgeStaleUploads().catch(() => undefined);
+    await expireVideos().catch((e) => log("video.expire_failed", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }));
     let worked = false;
     try { worked = await tick(); } catch (e) { log("worker.error", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }); }
     if (!worked) await new Promise((r) => setTimeout(r, 10000));
   }
 }
 if (process.argv[1]?.endsWith("edit-worker.ts")) void main();
-export { render, tick };
+export { callScheduled, render, tick };

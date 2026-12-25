@@ -3,6 +3,7 @@ import { zipSync } from "fflate";
 import { decryptBytes, decryptWithKey, encryptBytes } from "@/lib/crypto/envelope";
 import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { selectAll } from "@/lib/supabase/select-all";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
 import { BUCKET as EXPENSE_BUCKET } from "@/lib/expenses/ingest";
 import { monthLabel, periodLabel, type Period } from "./period";
@@ -50,21 +51,23 @@ type ExpenseRow = ExpenseInput & {
 
 async function loadPeriodData(period: Period) {
   const supabase = await createClient(); // Row Level Security: only this teacher's rows
-  const [{ data: lines }, { data: pages }, { data: reviewReports }] = await Promise.all([
-    supabase
-      .from("income_lines")
-      .select("report_id, source, doc_type, doc_number, doc_date, amount, vat, amount_before_vat, is_credit, counted")
-      .gte("doc_date", period.start)
-      .lte("doc_date", period.end)
-      .limit(20000),
-    supabase
-      .from("expense_pages")
-      .select("id, upload_id, status, category, doc_date, month, total_amount, vat_amount, counted, image_path, vendor_name_enc, vendor_business_id_enc, invoice_number_enc")
-      .in("month", period.months)
-      .limit(20000),
+  const [lines, pages, { data: reviewReports }] = await Promise.all([
+    selectAll<IncomeRow>(() =>
+      supabase
+        .from("income_lines")
+        .select("id, report_id, source, doc_type, doc_number, doc_date, amount, vat, amount_before_vat, is_credit, counted", { count: "exact" })
+        .gte("doc_date", period.start)
+        .lte("doc_date", period.end),
+    ),
+    selectAll<ExpenseRow>(() =>
+      supabase
+        .from("expense_pages")
+        .select("id, upload_id, status, category, doc_date, month, total_amount, vat_amount, counted, image_path, vendor_name_enc, vendor_business_id_enc, invoice_number_enc", { count: "exact" })
+        .in("month", period.months),
+    ),
     supabase.from("income_reports").select("id").eq("status", "needs_review").is("reviewed_at", null),
   ]);
-  return { lines: (lines ?? []) as IncomeRow[], pages: (pages ?? []) as ExpenseRow[], reviewReportIds: new Set((reviewReports ?? []).map((r) => r.id as string)) };
+  return { lines, pages, reviewReportIds: new Set((reviewReports ?? []).map((r) => r.id as string)) };
 }
 
 function attentionOf(period: Period, d: Awaited<ReturnType<typeof loadPeriodData>>): Attention {

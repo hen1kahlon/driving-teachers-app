@@ -4,7 +4,12 @@ import type { School } from "@/app/profile/SchoolPicker";
 import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
 
-export async function loadProfilePage(teacherId: string): Promise<{ values: ProfileValues; schools: School[]; exists: boolean }> {
+const text = (v: number | string | null | undefined) => (v == null ? "" : String(v));
+
+/** `complete` is false for a profile from before the business questions were added. */
+export async function loadProfilePage(
+  teacherId: string,
+): Promise<{ values: ProfileValues; schools: School[]; exists: boolean; complete: boolean }> {
   const supabase = await createClient();
   const [{ data: profile }, { data: schools }, { data: settings }] = await Promise.all([
     supabase.from("teacher_profiles").select("*").eq("user_id", teacherId).maybeSingle(),
@@ -16,11 +21,31 @@ export async function loadProfilePage(teacherId: string): Promise<{ values: Prof
   if (!profile) {
     return {
       exists: false,
+      complete: false,
       schools: schools ?? [],
       values: {
         fullName: "",
         phone: "",
-        nationalId: "",
+        businessType: "",
+        ownerId: "",
+        dealerNumber: "",
+        companyNumber: "",
+        businessName: "",
+        street: "",
+        city: "",
+        zip: "",
+        openedOn: "",
+        taxFileNumber: "",
+        vatPeriodMonths: "",
+        vatDetailed: "",
+        advanceMethod: "",
+        advanceRate: "",
+        advancePeriodMonths: "",
+        booksBasis: "",
+        teachingVehicles: "",
+        teachingMotorcycles: "",
+        hasEmployees: "",
+        filingAccess: "",
         schoolId: null,
         software: "",
         softwareOther: "",
@@ -33,16 +58,44 @@ export async function loadProfilePage(teacherId: string): Promise<{ values: Prof
 
   const plain = await decryptFields(teacherId, {
     national_id: profile.national_id_enc,
+    owner_id: profile.owner_id_enc,
+    business_name: profile.business_name_enc,
+    business_street: profile.business_street_enc,
+    business_city: profile.business_city_enc,
+    business_zip: profile.business_zip_enc,
+    tax_file: profile.tax_file_enc,
     accountant_name: profile.accountant_name_enc,
     accountant_email: profile.accountant_email_enc,
   });
   return {
     exists: true,
+    complete: profile.business_type != null,
     schools: schools ?? [],
     values: {
       fullName: profile.full_name,
       phone: profile.phone,
-      nationalId: plain.national_id ?? "",
+      businessType: profile.business_type ?? "",
+      ownerId: plain.owner_id ?? "",
+      // Shown only when it differs from the teacher's own number. A profile from before the
+      // business questions has one number of an unknown kind, so nothing is filled in for it.
+      dealerNumber: profile.business_type === "licensed_dealer" && plain.national_id !== plain.owner_id ? (plain.national_id ?? "") : "",
+      companyNumber: profile.business_type === "company" ? (plain.national_id ?? "") : "",
+      businessName: plain.business_name ?? "",
+      street: plain.business_street ?? "",
+      city: plain.business_city ?? "",
+      zip: plain.business_zip ?? "",
+      openedOn: profile.business_opened_on ?? "",
+      taxFileNumber: plain.tax_file ?? "",
+      vatPeriodMonths: text(profile.vat_period_months),
+      vatDetailed: profile.vat_detailed ?? "",
+      advanceMethod: profile.advance_method ?? "",
+      advanceRate: text(profile.advance_rate),
+      advancePeriodMonths: text(profile.advance_period_months),
+      booksBasis: profile.books_basis ?? "",
+      teachingVehicles: text(profile.teaching_vehicles),
+      teachingMotorcycles: text(profile.teaching_motorcycles),
+      hasEmployees: profile.has_employees == null ? "" : profile.has_employees ? "yes" : "no",
+      filingAccess: profile.filing_access ?? "",
       schoolId: profile.school_id,
       software: profile.software,
       softwareOther: profile.software_other ?? "",

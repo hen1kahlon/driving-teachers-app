@@ -13,6 +13,7 @@ const base: DigestInput = {
   packageState: "done",
   packagePeriodText: "ינואר עד פברואר 2027",
   packagePeriodStart: "2027-01-01",
+  videosGoingSoon: 0,
 };
 const keys = (i: Partial<DigestInput>) => computeDigest({ ...base, ...i }).map((x) => x.key);
 const fuel = (...months: string[]) => months.map((month) => ({ month, category: "fuel" }));
@@ -51,6 +52,11 @@ describe("digest", () => {
     expect(keys({ hasEverUploadedIncome: true, incomeMonths: ["2027-01-01"] })).toEqual(["income_last_month"]);
     expect(keys({ hasEverUploadedIncome: true, incomeMonths: ["2027-02-01"] })).toEqual([]);
     expect(keys({ hasEverUploadedIncome: false, incomeMonths: [] })).toEqual([]);
+  });
+
+  it("says that videos are about to be deleted, before it happens", () => {
+    expect(keys({ videosGoingSoon: 2, expensesWaiting: 1 })).toEqual(["videos_going", "waiting"]);
+    expect(computeDigest({ ...base, videosGoingSoon: 1 })[0]).toMatchObject({ href: "/videos", level: "action", text: expect.stringContaining("סרטון אחד יימחק") });
   });
 
   it("adds months across a year boundary", () => {

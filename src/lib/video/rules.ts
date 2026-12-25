@@ -13,6 +13,7 @@ export const STATUS_HE = {
   ready: "מוכן לאישור שלך",
   approved: "אושר",
   failed: "נכשל",
+  expired: "הקבצים נמחקו",
 } as const;
 
 export function checkVideoRequest(name: unknown, size: unknown, type: unknown):

@@ -17,7 +17,7 @@ export default async function Onboarding() {
     <main>
       <TestBanner />
       <h1>כמה פרטים ומתחילים</h1>
-      <p className="muted">לוקח דקה. אפשר לשנות הכול אחר כך.</p>
+      <p className="muted">לוקח כמה דקות. כדאי להכין תעודת עוסק והודעת מקדמות ממס הכנסה. אפשר לשנות הכול אחר כך.</p>
       <ProfileForm initial={values} schools={schools} submitLabel="שמירה והמשך" />
     </main>
   );

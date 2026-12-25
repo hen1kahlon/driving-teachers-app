@@ -44,6 +44,14 @@ export function costUsd(model: string, usage: OcrUsage): number {
   return (usage.inputTokens * p.input + usage.outputTokens * p.output) / 1_000_000;
 }
 
+function readAnswer(text: string): Extraction | null {
+  try {
+    return extractionSchema.safeParse(JSON.parse(text)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function createAnthropicOcr(opts: {
   /** Left out: the SDK finds the key itself (ANTHROPIC_API_KEY, or `ant auth login` on a personal computer). */
   apiKey?: string;
@@ -58,7 +66,7 @@ export function createAnthropicOcr(opts: {
   return {
     name: model,
     async extract(jpeg) {
-      const response = await client.messages.parse({
+      const response = await client.messages.create({
         model,
         max_tokens: 4000,
         output_config: { effort: opts.effort ?? "low", format: zodOutputFormat(extractionSchema) },
@@ -74,11 +82,12 @@ export function createAnthropicOcr(opts: {
         ],
       });
       const usage = { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens };
-      // A refusal or an unparsable answer is shown to the teacher as a page we could not read.
-      if (response.stop_reason === "refusal" || !response.parsed_output) {
-        return { kind: "declined", model, usage };
-      }
-      return { kind: "read", data: response.parsed_output, model, usage };
+      // A refusal, or an answer that was cut off, is shown to the teacher as a page we could not read.
+      // `messages.parse` is not used: it throws on a cut-off answer, and the page would wait at the head of the queue
+      // and be sent (and paid for) again and again.
+      const text = response.content.find((b) => b.type === "text")?.text;
+      const data = response.stop_reason === "end_turn" && text ? readAnswer(text) : null;
+      return data ? { kind: "read", data, model, usage } : { kind: "declined", model, usage };
     },
   };
 }

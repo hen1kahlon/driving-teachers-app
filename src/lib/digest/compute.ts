@@ -15,6 +15,8 @@ export type DigestInput = {
   packageState: "done" | "unsent" | "missing";
   packagePeriodText: string;
   packagePeriodStart: string;
+  /** Videos that will be deleted within a week. */
+  videosGoingSoon: number;
 };
 
 export type DigestItem = { key: string; text: string; href: string; level: "action" | "heads_up" };
@@ -51,6 +53,8 @@ export function computeDigest(i: DigestInput): DigestItem[] {
     items.push({ key: "duplicates", level: "action", href: "/expenses", text: `${i.expensesPossibleDuplicate} כפילויות אפשריות מחכות להחלטה. הן לא נספרות עד שתחליט/י.` });
   if (i.incomeReportsToReview > 0)
     items.push({ key: "income_review", level: "action", href: "/income", text: `${i.incomeReportsToReview} דוחות הכנסות עם אזהרות מחכים לבדיקה.` });
+  if (i.videosGoingSoon > 0)
+    items.push({ key: "videos_going", level: "action", href: "/videos", text: i.videosGoingSoon === 1 ? "סרטון אחד יימחק בשבוע הקרוב. כדאי לסיים או להוריד אותו לפני כן." : `${i.videosGoingSoon} סרטונים יימחקו בשבוע הקרוב. כדאי לסיים או להוריד אותם לפני כן.` });
   if (i.expensesWaiting > 0)
     items.push({ key: "waiting", level: "heads_up", href: "/expenses", text: `${i.expensesWaiting} עמודי הוצאות שמורים וממתינים לקריאה.` });
 

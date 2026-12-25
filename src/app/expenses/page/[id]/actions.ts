@@ -90,13 +90,16 @@ export async function deletePage(pageId: string) {
   const { data: page } = await supabase.from("expense_pages").select("id, upload_id, image_path").eq("id", pageId).maybeSingle();
   if (!page) redirect("/expenses");
   const svc = createServiceClient();
+  // The secret key can delete anything, so only files in the teacher's own folder are allowed.
+  const own = (path: string | null | undefined): path is string => Boolean(path?.startsWith(`${teacherId}/`));
   await supabase.from("expense_pages").delete().eq("id", pageId);
-  await svc.storage.from(BUCKET).remove([page.image_path]);
+  if (own(page.image_path)) await svc.storage.from(BUCKET).remove([page.image_path]);
   const { count } = await supabase.from("expense_pages").select("id", { count: "exact", head: true }).eq("upload_id", page.upload_id);
   if (!count) {
     const { data: up } = await supabase.from("expense_uploads").select("file_path").eq("id", page.upload_id).maybeSingle();
     await supabase.from("expense_uploads").delete().eq("id", page.upload_id);
-    if (up?.file_path) await svc.storage.from(BUCKET).remove([up.file_path]);
+    const original = up?.file_path;
+    if (own(original)) await svc.storage.from(BUCKET).remove([original]);
   }
   await audit(teacherId, "expense.page.deleted", {});
   revalidatePath("/expenses");
