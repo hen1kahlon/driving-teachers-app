@@ -45,7 +45,7 @@ describe("videos", () => {
     expect(t.error).not.toBeNull();
     const e = await t1.client.from("videos").update({ edited_path: `${t1.id}/x` }).eq("id", videoId);
     expect(e.error).not.toBeNull();
-    const ok = await t1.client.from("videos").update({ end_name: "חן", end_city: "אשקלון", end_phone: "0525453049" }).eq("id", videoId);
+    const ok = await t1.client.from("videos").update({ end_name: "חן", end_city: "אשקלון", end_phone: "0501234567" }).eq("id", videoId);
     expect(ok.error).toBeNull();
   });
   it("the teacher can rename and pick a style", async () => {

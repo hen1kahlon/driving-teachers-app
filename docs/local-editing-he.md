@@ -12,7 +12,7 @@
 ## כל פעם שרוצים לערוך
 ```
 cd תיקיית-הפרויקט
-npx tsx worker/edit-file.ts "C:\Users\...\הסרטון.mp4" --name "חן" --city "אשקלון" --phone "050-3250150"
+npx tsx worker/edit-file.ts "C:\Users\...\הסרטון.mp4" --name "חן" --city "אשקלון" --phone "050-1234567"
 ```
 אפשרויות: `--style clean` או `colorful` או `minimal`, ו-`--no-visuals` בלי המחשות.
 התוצאה: `הסרטון.edited.mp4` באותה תיקייה. עלות תמלול: חצי סנט עד שניים לדקה.

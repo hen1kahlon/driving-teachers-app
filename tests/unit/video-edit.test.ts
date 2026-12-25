@@ -43,10 +43,10 @@ describe("captions", () => {
     expect(emojiFor("שלום לכולם")).toBe("");
   });
   it("builds an ASS file with a highlighted word and an end card", () => {
-    const ass = buildAss([W("אופנוע", 0, 0.5), W("חדש", 0.6, 1)], 1.2, "clean", { name: "חן", city: "אשקלון", phone: "052-5453049" });
+    const ass = buildAss([W("אופנוע", 0, 0.5), W("חדש", 0.6, 1)], 1.2, "clean", { name: "חן", city: "אשקלון", phone: "050-1234567" });
     expect(ass).toContain("[Events]");
     expect(ass).toMatch(/Dialogue: 0,0:00:00.00,.*\{\\c&H00D7FF&\}אופנוע/);
-    expect(ass).toContain("חן\\Nאשקלון\\N052-5453049");
+    expect(ass).toContain("חן\\Nאשקלון\\N050-1234567");
   });
   it("transcript text cannot inject ASS commands", () => {
     const ass = buildAss([W("{\\an8}hi\nthere", 0, 0.5)], 1, "clean", { name: "", city: "", phone: "" });
