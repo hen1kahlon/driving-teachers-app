@@ -11,7 +11,8 @@ import { Approve } from "./Approve";
 import { CancelPost, Publish, ResolvePost } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
 
-const WAITING = ["uploaded", "transcribing", "render_queued", "rendering"];
+const QUEUED = ["uploaded", "render_queued"];
+const WORKING = ["transcribing", "rendering"];
 
 export default async function VideoPage({ params }: { params: Promise<{ id: string }> }) {
   if (!(await signedInTeacher())) redirect("/login");
@@ -32,7 +33,8 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       <TestBanner />
       <h1>{v.title || "סרטון"}</h1>
       <p><strong>{STATUS_HE[status]}</strong></p>
-      {WAITING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
+      {QUEUED.includes(v.status) && <p className="notice">הסרטון שמור ומחכה בתור. העבודה עליו עוד לא התחילה, ואפשר לצאת מהדף ולחזור אחר כך.</p>}
+      {WORKING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
       {keepLines(v, posts ?? []).map((line) => <p key={line} className={goesSoon(v, posts ?? []) ? "warn" : "muted"}>{line}</p>)}
       {v.status === "failed" && <p className="warn">{v.error_code && LIMIT_ERRORS[v.error_code] ? LIMIT_ERRORS[v.error_code] : `העריכה נכשלה${v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.`}</p>}
       {["transcript_ready", "ready", "failed"].includes(v.status) && !v.raw_deleted_at && (

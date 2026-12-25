@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { israelDate } from "@/lib/expenses/checks";
 import { fmtDay, signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
 import { EDITED_DAYS, goesAt, goesSoon, lastDay, ORIGINAL_DAYS } from "@/lib/video/retention";
@@ -19,12 +20,12 @@ export default async function VideosPage() {
       <h1>סרטונים</h1>
       <p>מעלים סרטון גולמי, והמערכת תערוך אותו עם כתוביות ותציג לך לאישור לפני כל פרסום.</p>
       <UploadVideo />
-      <p className="notice">אחרי ההעלאה המערכת מתמללת, ואתה מתקן מילים ובוחר סגנון. פרסום ברשתות נבנה בשלב הבא.</p>
+      <p className="notice">אחרי ההעלאה המערכת מתמללת, ואתה מתקן מילים ובוחר סגנון. אחרי שהסרטון הערוך מאושר אפשר לתזמן לו פרסום ברשתות.</p>
       <p className="muted">הקובץ המקורי נשמר {ORIGINAL_DAYS} יום והסרטון הערוך {EDITED_DAYS} יום, מהפעולה האחרונה שלך בסרטון. אחר כך הם נמחקים. שבוע לפני שסרטון נמחק לגמרי תופיע תזכורת בדף הבית.</p>
       {(data ?? []).map((v) => (
         <div className="card" key={v.id}>
           <div className="row"><Link href={`/videos/${v.id}`}><strong>{v.title || "בלי שם"}</strong></Link><span>{STATUS_HE[v.status as keyof typeof STATUS_HE]}</span></div>
-          <div className="muted">{fmtDay(v.created_at.slice(0, 10))} · {(v.size_bytes / 1048576).toFixed(0)} MB · סגנון {STYLES[v.style as keyof typeof STYLES]}</div>
+          <div className="muted">{fmtDay(israelDate(new Date(v.created_at)))} · {(v.size_bytes / 1048576).toFixed(0)} MB · סגנון {STYLES[v.style as keyof typeof STYLES]}</div>
           {goesSoon(v, v.video_posts) && <p className="warn">הסרטון יימחק אחרי {lastDay(goesAt(v, v.video_posts)!)}.</p>}
           <DeleteVideo id={v.id} />
         </div>

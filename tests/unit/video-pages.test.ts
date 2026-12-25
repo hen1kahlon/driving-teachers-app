@@ -31,6 +31,20 @@ describe("video screens", () => {
     expect(html.match(/הסרטון יימחק אחרי/g)).toHaveLength(1);
   });
 
+  it("the upload date is the day in Israel, also after midnight", async () => {
+    s.list = [{ ...video, created_at: "2026-12-25T22:30:00+00:00" }];
+    const html = await list();
+    expect(html).toContain("2026-12-26");
+    expect(html).not.toContain("2026-12-25");
+  });
+
+  it("a video in the queue is not described as being worked on", async () => {
+    s.video = { ...video, status: "uploaded", edited_path: null, transcript: null };
+    expect(await one()).toContain("העבודה עליו עוד לא התחילה");
+    s.video = { ...video, status: "rendering", edited_path: null };
+    expect(await one()).toContain("העבודה מתבצעת ברקע");
+  });
+
   it("a list that could not be read is an error, not \"no videos yet\"", async () => {
     s.error = { message: "down" };
     await expect(list()).rejects.toThrow("videos_read_failed");

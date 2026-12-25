@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { israelDate } from "@/lib/expenses/checks";
 import { fmtDay, signedInTeacher } from "@/lib/expenses/view";
 import { SCOPE_HE, grantState, type Scope } from "@/lib/support/grant";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +82,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                   {d.scope && ` (${SCOPE_HE[d.scope as Scope] ?? d.scope}${d.month ? `, ${d.month}` : ""})`}
                   {d.reason && ` ${REASON_HE[d.reason] ?? ""}`}
                 </span>
-                <span className="muted">{fmtDay(l.created_at.slice(0, 10))} {fmtTime(l.created_at)}</span>
+                <span className="muted">{fmtDay(israelDate(new Date(l.created_at)))} {fmtTime(l.created_at)}</span>
               </div>
             );
           })}

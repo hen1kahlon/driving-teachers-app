@@ -30,7 +30,8 @@ export async function analyzeIncomeReport(
   let doc;
   try {
     doc = await extractPdfText(bytes);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof Error) || e.message !== "not_pdf") throw e;
     return rejected("not_pdf");
   }
   if (!doc.pages.some((p) => p.items.length > 0)) return rejected("no_text_layer");

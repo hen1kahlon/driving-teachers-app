@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 import sharp from "sharp";
+import { loadPdfJs } from "@/lib/pdf";
 
 export const MAX_PAGES_PER_FILE = 30;
 const MAX_ZIP_ENTRIES = 40;
@@ -63,7 +64,7 @@ async function normalizeImage(input: Uint8Array): Promise<Buffer> {
 }
 
 async function renderPdf(bytes: Uint8Array, labelPrefix: string, room: number): Promise<SplitPage[] | "too_many_pages" | "unreadable_pdf"> {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { getDocument } = await loadPdfJs();
   const { createCanvas } = await import("@napi-rs/canvas");
   const task = getDocument({ data: new Uint8Array(bytes), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
   let doc;

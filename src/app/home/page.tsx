@@ -88,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Link className="btn secondary" href="/support">עזרה מהתמיכה</Link>
       <div className="card">
         <h2>בקרוב</h2>
-        <p className="muted">עוזר אישי, וסרטונים וקידום.</p>
+        <p className="muted">עוזר אישי.</p>
       </div>
       <Link className="btn secondary" href="/profile">עריכת פרופיל</Link>
       <form action="/auth/signout" method="post">
