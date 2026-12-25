@@ -6,8 +6,11 @@ import { getOcrSetup } from "@/lib/expenses/ocr/provider";
 import { getOcrUsage } from "@/lib/expenses/usage";
 import { PAGE_COLUMNS, fmtDay, fmtMoney, signedInTeacher, toViews, type PageRow } from "@/lib/expenses/view";
 import { getRealTeachersOpen } from "@/lib/settings";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { UploadExpenses } from "./UploadExpenses";
+
+type FolderRow = { month: string; status: string; total_amount: string | number | null; vat_amount: string | number | null };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
@@ -15,15 +18,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   if (!teacherId) redirect("/login");
   const supabase = await createClient();
 
-  const [usage, realOpen, { data: rows }] = await Promise.all([
+  const [usage, realOpen, pages, { data: toReview }] = await Promise.all([
     getOcrUsage(teacherId),
     getRealTeachersOpen(),
-    supabase.from("expense_pages").select(PAGE_COLUMNS).order("created_at", { ascending: false }).order("page_index"),
+    selectAll<FolderRow>(() => supabase.from("expense_pages").select("id, month, status, total_amount, vat_amount", { count: "exact" })),
+    supabase.from("expense_pages").select(PAGE_COLUMNS).in("status", ["unreadable", "possible_duplicate"]).order("created_at", { ascending: false }).order("page_index"),
   ]);
   const ocrReady = Boolean(getOcrSetup(realOpen).provider);
-  const pages = (rows ?? []) as PageRow[];
   const waiting = pages.filter((p) => p.status === "pending" || p.status === "processing").length;
-  const review = await toViews(teacherId, pages.filter((p) => p.status === "unreadable" || p.status === "possible_duplicate"));
+  const review = await toViews(teacherId, (toReview ?? []) as PageRow[]);
 
   // Month folders
   const months = new Map<string, { count: number; total: number; vat: number; open: number }>();

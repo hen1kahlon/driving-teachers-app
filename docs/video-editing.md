@@ -6,7 +6,7 @@ Statuses: uploading → uploaded → transcribing → transcript_ready → rende
 
 Rendering (`src/lib/video/*`, pure and tested): cut silences longer than 0.6 s (0.12 s padding), 2–4 words per caption with the spoken word in a bright colour, an emoji for a few keywords (motorcycle, car, test, licence, helmet…), 1080x1920, a 3 s end card, ASS subtitles through ffmpeg. Transcript text is stripped of ASS control characters.
 
-Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims jobs by status change so two workers never take one. Logs only codes and counts.
+Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims one job at a time, the longest waiting first, by status change, so two workers never take one (`src/lib/video/queue.ts`). Logs only codes and counts.
 
 Cost: transcription about half a cent per minute; the server is a fixed monthly cost. Plans/limits per teacher (monthly minutes) are to be added with the subscription tiers.
 

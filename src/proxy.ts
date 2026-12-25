@@ -1,8 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SCHEDULED_PATHS } from "@/lib/scheduled";
 
-const PUBLIC_PATHS = ["/", "/login", "/auth/callback", "/privacy", "/api/leads", "/api/leads/purge", "/api/publish/run"];
-// The public inquiry page of a teacher (/l/<slug>). The two api routes above check their own secret or validation.
+const PUBLIC_PATHS: string[] = ["/", "/login", "/auth/callback", "/privacy", "/api/leads", ...SCHEDULED_PATHS];
+// The public inquiry page of a teacher (/l/<slug>). The api routes above check their own secret or validation.
 const isPublic = (path: string) => PUBLIC_PATHS.includes(path) || /^\/l\/[a-f0-9]{10}$/.test(path);
 
 export async function proxy(request: NextRequest) {

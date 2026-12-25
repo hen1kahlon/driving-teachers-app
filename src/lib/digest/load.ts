@@ -1,5 +1,6 @@
 import "server-only";
 import { israelToday, lastCompletedPeriod, periodLabel } from "@/lib/accountant/period";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { addMonths, computeDigest, type DigestItem } from "./compute";
 
@@ -10,24 +11,24 @@ export async function loadDigest(reportPeriodMonths: number): Promise<DigestItem
   const since = addMonths(`${today.slice(0, 7)}-01`, -3);
   const due = lastCompletedPeriod(today, reportPeriodMonths);
 
-  const [{ data: counted }, { data: open }, { count: reviewCount }, { data: income }, { count: reports }, { data: pkgs }] = await Promise.all([
-    supabase.from("expense_pages").select("month, category").eq("counted", true).gte("month", since).limit(5000),
-    supabase.from("expense_pages").select("status").in("status", ["pending", "processing", "unreadable", "possible_duplicate"]).limit(5000),
+  const [counted, open, { count: reviewCount }, income, { count: reports }, { data: pkgs }] = await Promise.all([
+    selectAll<{ month: string; category: string | null }>(() => supabase.from("expense_pages").select("id, month, category", { count: "exact" }).eq("counted", true).gte("month", since)),
+    selectAll<{ status: string }>(() => supabase.from("expense_pages").select("id, status", { count: "exact" }).in("status", ["pending", "processing", "unreadable", "possible_duplicate"])),
     supabase.from("income_reports").select("id", { count: "exact", head: true }).eq("status", "needs_review").is("reviewed_at", null),
-    supabase.from("income_lines").select("doc_date").eq("counted", true).gte("doc_date", since).limit(20000),
+    selectAll<{ doc_date: string }>(() => supabase.from("income_lines").select("id, doc_date", { count: "exact" }).eq("counted", true).gte("doc_date", since)),
     supabase.from("income_reports").select("id", { count: "exact", head: true }),
     supabase.from("accountant_packages").select("status").eq("period_start", due.start).eq("period_end", due.end),
   ]);
 
-  const n = (s: string[]) => (open ?? []).filter((p) => s.includes(p.status as string)).length;
+  const n = (s: string[]) => open.filter((p) => s.includes(p.status)).length;
   return computeDigest({
     today,
-    countedExpenses: (counted ?? []) as { month: string; category: string | null }[],
+    countedExpenses: counted,
     expensesWaiting: n(["pending", "processing"]),
     expensesUnreadable: n(["unreadable"]),
     expensesPossibleDuplicate: n(["possible_duplicate"]),
     incomeReportsToReview: reviewCount ?? 0,
-    incomeMonths: [...new Set((income ?? []).map((l) => `${String(l.doc_date).slice(0, 7)}-01`))],
+    incomeMonths: [...new Set(income.map((l) => `${l.doc_date.slice(0, 7)}-01`))],
     hasEverUploadedIncome: (reports ?? 0) > 0,
     packageState: !pkgs?.length ? "missing" : pkgs.some((p) => p.status === "sent") ? "done" : "unsent",
     packagePeriodText: periodLabel(due),

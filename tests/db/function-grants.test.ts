@@ -10,6 +10,7 @@ describe("function execute grants", () => {
     ["admin_list_teachers", {}],
     ["admin_set_setting", { p_key: "app_name", p_value: "x" }],
     ["reserve_ocr_page", {}],
+    ["refund_ocr_page", { p_teacher: "00000000-0000-0000-0000-000000000000" }],
     ["handle_new_user", {}],
   ];
   it.each(blocked)("a signed-out caller cannot call %s", async (name, args) => {

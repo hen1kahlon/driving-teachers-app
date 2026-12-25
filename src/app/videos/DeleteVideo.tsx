@@ -9,7 +9,8 @@ export function DeleteVideo({ id }: { id: string }) {
       className="btn secondary"
       onClick={async () => {
         if (!confirm("למחוק את הסרטון? אי אפשר לשחזר.")) return;
-        await fetch("/videos/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+        const res = await fetch("/videos/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
+        if (!res?.ok) alert("המחיקה נכשלה והסרטון עוד כאן. אפשר לנסות שוב.");
         router.refresh();
       }}
     >

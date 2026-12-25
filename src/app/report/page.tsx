@@ -7,6 +7,7 @@ import { summarize, type ExpenseInput, type IncomeLineInput } from "@/lib/accoun
 import { addMonths } from "@/lib/digest/compute";
 import { fmtMoney, signedInTeacher } from "@/lib/expenses/view";
 import { buildMonthlyReport, type Change } from "@/lib/report/monthly";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 
 const ag = (n: number) => `${fmtMoney(n / 100)} ₪`;
@@ -38,12 +39,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const nextAfter = addMonths(month, 1);
 
   const supabase = await createClient(); // Row Level Security: only this teacher's rows
-  const [{ data: lines }, { data: pages }, { count: open }] = await Promise.all([
-    supabase.from("income_lines").select("doc_date, amount, vat, amount_before_vat, counted").gte("doc_date", prevMonth).lt("doc_date", nextAfter).limit(20000),
-    supabase.from("expense_pages").select("month, category, total_amount, vat_amount, counted").in("month", [prevMonth, month]).limit(20000),
+  const [lines, pages, { count: open }] = await Promise.all([
+    selectAll<IncomeLineInput>(() => supabase.from("income_lines").select("id, doc_date, amount, vat, amount_before_vat, counted", { count: "exact" }).gte("doc_date", prevMonth).lt("doc_date", nextAfter)),
+    selectAll<ExpenseInput>(() => supabase.from("expense_pages").select("id, month, category, total_amount, vat_amount, counted", { count: "exact" }).in("month", [prevMonth, month])),
     supabase.from("expense_pages").select("id", { count: "exact", head: true }).eq("month", month).in("status", ["pending", "processing", "unreadable", "possible_duplicate"]),
   ]);
-  const s = summarize([prevMonth, month], (lines ?? []) as IncomeLineInput[], (pages ?? []) as ExpenseInput[]);
+  const s = summarize([prevMonth, month], lines, pages);
   const r = buildMonthlyReport(s.months[1], s.months[0]);
   const inProgress = month === thisMonth;
 

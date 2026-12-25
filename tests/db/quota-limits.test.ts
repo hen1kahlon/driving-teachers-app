@@ -80,6 +80,42 @@ describe("OCR pages: the monthly cap holds under parallel requests", () => {
     const { data } = await svc.from("ocr_usage").select("pages").eq("teacher_id", a.id);
     expect(data).toEqual([{ pages: 5 }]);
   });
+
+  it("a refund gives one place back; a teacher cannot do it, not even for themselves", async () => {
+    expect((await a.client.rpc("refund_ocr_page", { p_teacher: a.id })).error).not.toBeNull();
+    expect((await a.client.rpc("reserve_ocr_page")).data).toBe(-1);
+    expect((await svc.rpc("refund_ocr_page", { p_teacher: a.id })).data).toBe(true);
+    expect((await a.client.rpc("reserve_ocr_page")).data).toBe(5);
+    expect((await a.client.rpc("reserve_ocr_page")).data).toBe(-1);
+  });
+
+  it("refunds stop after one full allowance in a month, and never go below zero", async () => {
+    // One was given back above, so four are left with a cap of 5.
+    const again: unknown[] = [];
+    for (let i = 0; i < 5; i++) {
+      again.push((await svc.rpc("refund_ocr_page", { p_teacher: a.id })).data);
+      await a.client.rpc("reserve_ocr_page");
+    }
+    expect(again).toEqual([true, true, true, true, false]);
+    expect((await svc.rpc("refund_ocr_page", { p_teacher: c.id })).data).toBe(false);
+  });
+
+  it("a page whose file cannot be read stays waiting and does not use the allowance", async () => {
+    const upload = await insert("expense_uploads", { teacher_id: b.id, file_kind: "pdf", file_sha256: "a".repeat(64), file_path: `${b.id}/x`, file_size: 1 });
+    const page = await insert("expense_pages", { teacher_id: b.id, upload_id: upload, page_index: 1, page_sha256: "b".repeat(64), image_path: `${b.id}/missing.jpg`, month: "2026-12-01" });
+    process.env.OCR_PROVIDER = "fixtures";
+    try {
+      const { POST } = await import("@/app/expenses/process/route");
+      as("B");
+      const res = await POST(jsonReq("/expenses/process", {}));
+      expect(await res.json()).toMatchObject({ processed: 0, failed: true, capReached: false });
+    } finally {
+      delete process.env.OCR_PROVIDER;
+    }
+    expect((await svc.from("expense_pages").select("status").eq("id", page).single()).data).toEqual({ status: "pending" });
+    expect((await svc.from("ocr_usage").select("pages, refunded").eq("teacher_id", b.id)).data).toEqual([{ pages: 0, refunded: 1 }]);
+    await svc.from("expense_uploads").delete().eq("id", upload);
+  });
 });
 
 describe("scheduled posts: the monthly cap on posts", () => {

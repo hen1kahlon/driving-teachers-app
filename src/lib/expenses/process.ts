@@ -95,6 +95,13 @@ export async function processPendingPages(
       break;
     }
 
+    // The page was not read, so it goes back to waiting and is not taken from the teacher's allowance.
+    const giveBack = async () => {
+      await release();
+      const { error } = await svc.rpc("refund_ocr_page", { p_teacher: teacherId });
+      if (error) logEvent({ event: "expense.ocr", status: "refund_failed", code: error.code });
+    };
+
     let read: Extraction | null = null;
     let model = setup.provider.name;
     try {
@@ -105,7 +112,7 @@ export async function processPendingPages(
       model = outcome.model;
       read = outcome.kind === "read" ? outcome.data : null;
     } catch (e) {
-      await release();
+      await giveBack();
       logEvent({ event: "expense.ocr", status: "failed", code: e instanceof Error ? e.name : "unknown" });
       result.failed = true;
       break;
@@ -163,7 +170,7 @@ export async function processPendingPages(
       })
       .eq("id", next.id);
     if (updErr) {
-      await release();
+      await giveBack();
       logEvent({ event: "expense.ocr", status: "db_failed", code: updErr.code });
       result.failed = true;
       break;

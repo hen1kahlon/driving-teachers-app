@@ -145,6 +145,17 @@ describe("videos and publishing", () => {
     expect((await POST(req("/videos/delete", { method: "POST", json: { id: ids.video3 } }))).status).toBe(200);
     expect((await svc.from("videos").select("id").eq("id", ids.video3)).data).toHaveLength(0);
   });
+  it("deleting a video removes the original and the edited file from storage", async () => {
+    const dir = `${a.id}/${crypto.randomUUID()}`;
+    const files = svc.storage.from("teacher-videos");
+    for (const name of ["raw.mp4", "edited.mp4"]) expect((await files.upload(`${dir}/${name}`, new Uint8Array([1, 2, 3]), { contentType: "video/mp4" })).error).toBeNull();
+    const { data } = await svc.from("videos").insert({ teacher_id: a.id, file_path: `${dir}/raw.mp4`, edited_path: `${dir}/edited.mp4`, mime_type: "video/mp4", size_bytes: 3, status: "ready" }).select("id").single();
+    expect((await files.list(dir)).data).toHaveLength(2);
+    const { POST } = await import("@/app/videos/delete/route");
+    as("A");
+    expect((await POST(req("/videos/delete", { method: "POST", json: { id: data!.id } }))).status).toBe(200);
+    expect((await files.list(dir)).data).toHaveLength(0);
+  });
   it("B cannot schedule A's video, nor post to A's account with their own video", async () => {
     const { POST } = await import("@/app/videos/schedule/route");
     const at = new Date(Date.now() + 3600_000).toISOString();
