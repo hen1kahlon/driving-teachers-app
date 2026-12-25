@@ -46,7 +46,7 @@ describe("expenses isolation", () => {
 
   it("another teacher cannot add pages to someone else's upload", async () => {
     const { error } = await t2.client.from("expense_pages").insert({
-      teacher_id: t2.id, upload_id: uploadId, page_index: 2, page_sha256: "d".repeat(64), image_path: "x", month: "2026-11-01",
+      teacher_id: t2.id, upload_id: uploadId, page_index: 2, page_sha256: "d".repeat(64), image_path: `${t2.id}/x`, month: "2026-11-01",
     });
     expect(error).not.toBeNull();
   });
@@ -60,7 +60,7 @@ describe("expenses isolation", () => {
 
   it("vendor names must be stored encrypted", async () => {
     const { error } = await t1.client.from("expense_pages").insert({
-      teacher_id: t1.id, upload_id: uploadId, page_index: 3, page_sha256: "e".repeat(64), image_path: "x",
+      teacher_id: t1.id, upload_id: uploadId, page_index: 3, page_sha256: "e".repeat(64), image_path: `${t1.id}/x`,
       month: "2026-11-01", vendor_name_enc: "דלק הדוגמה",
     });
     expect(error).not.toBeNull();
@@ -68,13 +68,13 @@ describe("expenses isolation", () => {
 
   it("an accepted page needs an amount, and a possible duplicate is not counted", async () => {
     const bad = await t1.client.from("expense_pages").insert({
-      teacher_id: t1.id, upload_id: uploadId, page_index: 4, page_sha256: "f".repeat(64), image_path: "x", month: "2026-11-01", status: "accepted",
+      teacher_id: t1.id, upload_id: uploadId, page_index: 4, page_sha256: "f".repeat(64), image_path: `${t1.id}/x`, month: "2026-11-01", status: "accepted",
     });
     expect(bad.error).not.toBeNull();
     const dup = await t1.client
       .from("expense_pages")
       .insert({
-        teacher_id: t1.id, upload_id: uploadId, page_index: 5, page_sha256: "9".repeat(64), image_path: "x", month: "2026-11-01",
+        teacher_id: t1.id, upload_id: uploadId, page_index: 5, page_sha256: "9".repeat(64), image_path: `${t1.id}/x`, month: "2026-11-01",
         status: "possible_duplicate", total_amount: "299.84", duplicate_of: pageId,
       })
       .select("counted")

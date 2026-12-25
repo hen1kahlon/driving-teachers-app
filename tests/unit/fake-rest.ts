@@ -10,6 +10,7 @@ export type FakeRow = Record<string, unknown> & { id: string | number };
 export function fakeRest(rows: FakeRow[], opts: { maxRows?: number; onRequest?: (method: string, n: number) => void; fail?: (method: string) => boolean } = {}) {
   const maxRows = opts.maxRows ?? 1000;
   const requests: { method: string; url: URL }[] = [];
+  const rpcs: { name: string; args: unknown }[] = [];
 
   const matches = (row: FakeRow, q: URLSearchParams) =>
     [...q.entries()].every(([col, cond]) => {
@@ -18,6 +19,9 @@ export function fakeRest(rows: FakeRow[], opts: { maxRows?: number; onRequest?: 
       const op = cond.slice(0, dot), value = cond.slice(dot + 1);
       const cell = row[col];
       if (op === "eq") return String(cell) === value;
+      if (op === "in") return value.slice(1, -1).split(",").includes(String(cell));
+      if (op === "lt") return String(cell) < value;
+      if (op === "is" && value === "null") return cell === null || cell === undefined;
       if (op === "gt") return typeof cell === "number" ? cell > Number(value) : String(cell) > value;
       throw new Error(`filter not supported in the fake: ${col}=${cond}`);
     });
@@ -28,6 +32,9 @@ export function fakeRest(rows: FakeRow[], opts: { maxRows?: number; onRequest?: 
     requests.push({ method, url });
     opts.onRequest?.(method, requests.length);
     if (opts.fail?.(method)) return Response.json({ message: "down", code: "XX000" }, { status: 500 });
+
+    const rpc = /\/rpc\/(\w+)$/.exec(url.pathname)?.[1];
+    if (rpc) { rpcs.push({ name: rpc, args: JSON.parse(String(init?.body)) }); return Response.json(true); }
 
     let hit = rows.filter((r) => matches(r, url.searchParams));
     if (method === "PATCH") {
@@ -45,5 +52,5 @@ export function fakeRest(rows: FakeRow[], opts: { maxRows?: number; onRequest?: 
   };
 
   const db = createClient("http://fake.test", "key", { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch } });
-  return { db, requests };
+  return { db, requests, rpcs };
 }

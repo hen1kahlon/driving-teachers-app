@@ -2,13 +2,13 @@ import { EventEmitter } from "node:events";
 import { writeFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const s = vi.hoisted(() => ({ videoExists: true, uploaded: [] as string[], removed: [] as string[][], updates: [] as Record<string, unknown>[] }));
+const s = vi.hoisted(() => ({ videoExists: true, ffmpegMissing: false, uploaded: [] as string[], removed: [] as string[][], updates: [] as Record<string, unknown>[] }));
 
 // ffmpeg is replaced: it writes a small result file and succeeds.
 vi.mock("node:child_process", () => ({
   spawn: (_cmd: string, args: string[]) => {
     const p = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
-    setImmediate(() => { writeFileSync(args.at(-1)!, "video"); p.emit("close", 0); });
+    setImmediate(() => { if (s.ffmpegMissing) return p.emit("error", new Error("spawn ENOENT")); writeFileSync(args.at(-1)!, "video"); p.emit("close", 0); });
     return p;
   },
 }));
@@ -38,7 +38,7 @@ const row = {
 describe("saving the edited video", () => {
   let render: (r: typeof row) => Promise<void>;
   beforeAll(async () => { ({ render } = await import("../../worker/edit-worker")); vi.spyOn(console, "log").mockImplementation(() => undefined); });
-  beforeEach(() => { s.videoExists = true; s.uploaded = []; s.removed = []; s.updates = []; });
+  beforeEach(() => { s.videoExists = true; s.ffmpegMissing = false; s.uploaded = []; s.removed = []; s.updates = []; });
 
   it("keeps the file and marks the video ready", async () => {
     await render(row);
@@ -52,5 +52,11 @@ describe("saving the edited video", () => {
     await render(row);
     expect(s.uploaded).toEqual(["t1/v1/edited.mp4"]);
     expect(s.removed).toEqual([["t1/v1/edited.mp4"]]);
+  });
+
+  it("when ffmpeg cannot start, this video fails and the worker keeps running", async () => {
+    s.ffmpegMissing = true;
+    await expect(render(row)).rejects.toThrow("ffmpeg_failed");
+    expect(s.uploaded).toEqual([]);
   });
 });

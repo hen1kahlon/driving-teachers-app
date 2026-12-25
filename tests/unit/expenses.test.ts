@@ -201,4 +201,28 @@ describe("OCR providers", () => {
     expect(costUsd("claude-sonnet-5-5", { inputTokens: 2100, outputTokens: 300 })).toBeCloseTo(0.0072, 4);
     expect(costUsd("claude-haiku-5-5", { inputTokens: 2100, outputTokens: 300 })).toBeCloseTo(0.00036, 5);
   });
+
+  it("an answer that was cut off, refused or does not fit is a page we could not read, not a failure", async () => {
+    const whole = JSON.stringify(expectedToExtraction(page("fuel-receipt-FAKE.jpg", 1).expected));
+    const answers = [
+      { text: whole.slice(0, 60), stop_reason: "max_tokens" },
+      { text: whole.slice(0, 60), stop_reason: "end_turn" },
+      { text: whole, stop_reason: "refusal" },
+      { text: '{"something":"else"}', stop_reason: "end_turn" },
+      { text: null, stop_reason: "max_tokens" },
+    ];
+    for (const { text, stop_reason } of answers) {
+      const fakeFetch = (async () => Response.json({
+        id: "msg_test", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason, stop_sequence: null,
+        content: text === null ? [] : [{ type: "text", text }], usage: { input_tokens: 2100, output_tokens: 4000 },
+      })) as typeof fetch;
+      const out = await createAnthropicOcr({ apiKey: "test-key-not-real", fetch: fakeFetch }).extract(page("fuel-receipt-FAKE.jpg", 1).jpeg);
+      expect(out, stop_reason).toEqual({ kind: "declined", model: "claude-haiku-5-5", usage: { inputTokens: 2100, outputTokens: 4000 } });
+    }
+  });
+
+  it("a service that is down is still a failure, so the page waits and is tried again", async () => {
+    const fakeFetch = (async () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "x" } }, { status: 400 })) as typeof fetch;
+    await expect(createAnthropicOcr({ apiKey: "test-key-not-real", fetch: fakeFetch }).extract(page("fuel-receipt-FAKE.jpg", 1).jpeg)).rejects.toThrow();
+  });
 });

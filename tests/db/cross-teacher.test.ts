@@ -94,11 +94,41 @@ describe("another teacher and a signed-out visitor see nothing of teacher A", ()
     for (const [table, row] of [
       ["lead_pages", { teacher_id: a.id }],
       ["ocr_usage", { teacher_id: a.id, month: "2026-11-01", pages: 1 }],
-      ["videos", { teacher_id: a.id, file_path: "x", mime_type: "video/mp4", size_bytes: 1 }],
+      ["videos", { teacher_id: a.id, file_path: `${a.id}/x`, mime_type: "video/mp4", size_bytes: 1 }],
     ] as const) {
       const r = await b.client.from(table).insert(row);
       expect(r.error, table).not.toBeNull();
     }
+  });
+});
+
+describe("a row cannot point at another teacher's file", () => {
+  // The server opens and deletes files by the path in the row, with the secret key.
+  const bad = () => [`${a.id}/secret`, `${b.id}/../${a.id}/secret`, "x"];
+  const sha = (n: number) => String(n).repeat(64);
+  it("new rows: own folder only", async () => {
+    for (const [i, path] of bad().entries()) {
+      const tries: Record<string, Record<string, unknown>> = {
+        videos: { teacher_id: b.id, file_path: path, mime_type: "video/mp4", size_bytes: 1, status: "uploading" },
+        expense_uploads: { teacher_id: b.id, file_kind: "pdf", file_sha256: sha(i), file_path: path, file_size: 1 },
+        income_reports: { teacher_id: b.id, status: "accepted", file_sha256: sha(i), file_path: path, file_size: 1 },
+      };
+      for (const [table, row] of Object.entries(tries)) expect((await b.client.from(table).insert(row)).error?.code, `${table} ${path}`).toBe("23514");
+    }
+  });
+  it("existing rows cannot be moved to another teacher's file", async () => {
+    const up = await b.client.from("expense_uploads").insert({ teacher_id: b.id, file_kind: "pdf", file_sha256: sha(7), file_path: `${b.id}/u`, file_size: 1 }).select("id").single();
+    expect(up.error).toBeNull();
+    const page = await b.client.from("expense_pages").insert({ teacher_id: b.id, upload_id: up.data!.id, page_index: 1, page_sha256: sha(8), image_path: `${b.id}/p`, month: "2026-11-01" }).select("id").single();
+    expect(page.error).toBeNull();
+    const report = await b.client.from("income_reports").insert({ teacher_id: b.id, status: "accepted", file_sha256: sha(9), file_path: `${b.id}/r`, file_size: 1 }).select("id").single();
+    expect(report.error).toBeNull();
+    for (const path of bad()) {
+      expect((await b.client.from("expense_pages").update({ image_path: path }).eq("id", page.data!.id)).error?.code).toBe("23514");
+      expect((await b.client.from("income_reports").update({ file_path: path }).eq("id", report.data!.id)).error?.code).toBe("23514");
+    }
+    await b.client.from("expense_uploads").delete().eq("id", up.data!.id);
+    await b.client.from("income_reports").delete().eq("id", report.data!.id);
   });
 });
 

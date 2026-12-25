@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { SCHEDULED_PATHS } from "../src/lib/scheduled";
 import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
-import { claimNextVideo } from "../src/lib/video/queue";
+import { claimNextVideo, failLostJobs, withHeartbeat } from "../src/lib/video/queue";
+import { removeExpiredVideos } from "../src/lib/video/retention";
 import { prepareOverlays } from "./visuals";
 import { planVisuals } from "../src/lib/video/visuals";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
@@ -28,6 +29,7 @@ function run(cmd: string, args: string[]): Promise<string> {
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
+    p.on("error", () => reject(new Error(`${cmd}_failed:not_started`))); // without this, a missing ffmpeg stops the whole worker
     p.on("close", (c) => (c === 0 ? resolve(out) : reject(new Error(`${cmd}_failed:${err.slice(-200)}`))));
   });
 }
@@ -105,12 +107,12 @@ async function render(row: { id: string; teacher_id: string; file_path: string; 
 async function tick(): Promise<boolean> {
   const t = await claimNextVideo<Parameters<typeof transcribe>[0]>(db, "uploaded", "transcribing", "id, teacher_id, file_path");
   if (t) {
-    try { await transcribe(t); } catch (e) { await fail(t.id, e); }
+    try { await withHeartbeat(db, t.id, "transcribing", () => transcribe(t)); } catch (e) { await fail(t.id, e); }
     return true;
   }
   const r = await claimNextVideo<Parameters<typeof render>[0]>(db, "render_queued", "rendering", "*");
   if (r) {
-    try { await render(r); } catch (e) { await fail(r.id, e); }
+    try { await withHeartbeat(db, r.id, "rendering", () => render(r)); } catch (e) { await fail(r.id, e); }
     return true;
   }
   return false;
@@ -151,10 +153,30 @@ async function purgeStaleUploads() {
   log("purge.uploads", { count: paths.length });
 }
 
+let lastExpiry = 0;
+/** Once an hour: videos whose keeping time is over. The database decides which, the files are removed here. */
+async function expireVideos() {
+  if (Date.now() - lastExpiry < 3_600_000) return;
+  lastExpiry = Date.now();
+  const { videos, files } = await removeExpiredVideos(db, BUCKET);
+  if (videos || files) log("video.expired", { videos, files });
+}
+
+let lastLostCheck = 0;
+/** Once a minute: videos that another run of the worker left in the middle. */
+async function releaseLostJobs() {
+  if (Date.now() - lastLostCheck < 60_000) return;
+  lastLostCheck = Date.now();
+  const count = await failLostJobs(db);
+  if (count) log("video.lost_jobs", { count });
+}
+
 async function main() {
   for (;;) {
     await callScheduled();
+    await releaseLostJobs().catch(() => log("video.lost_jobs_failed"));
     await purgeStaleUploads().catch(() => undefined);
+    await expireVideos().catch((e) => log("video.expire_failed", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }));
     let worked = false;
     try { worked = await tick(); } catch (e) { log("worker.error", { code: e instanceof Error ? e.message.slice(0, 40) : "unknown" }); }
     if (!worked) await new Promise((r) => setTimeout(r, 10000));

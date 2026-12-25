@@ -5,6 +5,7 @@ import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platforms";
 import { LIMIT_ERRORS } from "@/lib/plans/rules";
+import { goesSoon, keepLines } from "@/lib/video/retention";
 import { STATUS_HE } from "@/lib/video/rules";
 import { Approve } from "./Approve";
 import { CancelPost, Publish, ResolvePost } from "./Publish";
@@ -17,7 +18,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: v }, { data: prof }, { data: accounts }, { data: posts }] = await Promise.all([
-    supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path").eq("id", id).maybeSingle(),
+    supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
     supabase.from("social_accounts").select("id, platform, display_name").eq("status", "active"),
     supabase.from("video_posts").select("id, account_id, scheduled_at, status, error_code").eq("video_id", id).order("scheduled_at"),
@@ -32,15 +33,17 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       <h1>{v.title || "סרטון"}</h1>
       <p><strong>{STATUS_HE[status]}</strong></p>
       {WAITING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
+      {keepLines(v, posts ?? []).map((line) => <p key={line} className={goesSoon(v, posts ?? []) ? "warn" : "muted"}>{line}</p>)}
       {v.status === "failed" && <p className="warn">{v.error_code && LIMIT_ERRORS[v.error_code] ? LIMIT_ERRORS[v.error_code] : `העריכה נכשלה${v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.`}</p>}
-      {["transcript_ready", "ready", "failed", "approved"].includes(v.status) && v.status !== "approved" && (
+      {["transcript_ready", "ready", "failed"].includes(v.status) && !v.raw_deleted_at && (
         <VideoEditor
           id={v.id} status={v.status} visuals={v.visuals} words={words} style={v.style}
           name={v.end_name ?? prof?.full_name ?? ""} city={v.end_city ?? ""} phone={v.end_phone ?? prof?.phone ?? ""}
         />
       )}
-      {v.edited_path && ["ready", "approved"].includes(v.status) && (
+      {v.edited_path && ["ready", "approved", "failed"].includes(v.status) && (
         <div className="card">
+          {v.status === "failed" && <p className="muted">זו העריכה הקודמת.</p>}
           <video src={`/videos/${v.id}/file`} controls playsInline style={{ width: "100%", maxWidth: 360 }} />
           <div><a className="btn secondary" href={`/videos/${v.id}/file?download=1`}>הורדה</a></div>
           {v.status === "ready" && <Approve id={v.id} />}

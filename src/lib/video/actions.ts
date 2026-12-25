@@ -15,8 +15,10 @@ export async function ownedVideo(request: NextRequest, id: unknown): Promise<{ r
   return { row: data as Row, teacherId: who.teacherId };
 }
 
-/** Moves a video from one status to another, only if it is still in the expected one. */
-export async function moveStatus(id: string, from: string[], to: string, extra: Record<string, unknown> = {}) {
-  const { data } = await createServiceClient().from("videos").update({ status: to, ...extra }).eq("id", id).in("status", from).select("id");
+/** Moves a video from one status to another, only if it is still in the expected one (and, for editing, only if the original file is still kept). */
+export async function moveStatus(id: string, from: string[], to: string, extra: Record<string, unknown> = {}, needsOriginal = false) {
+  let q = createServiceClient().from("videos").update({ status: to, ...extra }).eq("id", id).in("status", from);
+  if (needsOriginal) q = q.is("raw_deleted_at", null);
+  const { data } = await q.select("id");
   return !!data?.length;
 }
