@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
-import { drawScene, SCENE_SIZE } from "../../src/lib/video/scenes";
+import { LESSONS } from "../../src/lib/video/lessons";
+import { drawScene, SCENE_SIZE, SCENE_STAGES } from "../../src/lib/video/scenes";
 import { signSvg } from "../../src/lib/video/signs";
 import { planVisuals, SCENE_SECONDS, type SceneId } from "../../src/lib/video/visuals";
 import type { Word } from "../../src/lib/video/words";
@@ -54,6 +55,20 @@ describe("more situations", () => {
     for (const x of ["חניה במקביל", "איך לחנות במקביל", "בחנייה מקבילה"]) expect(idOf(x)).toBe("parallel_parking");
     for (const x of ["הרמזור מתחלף", "עוצרים באור אדום"]) expect(idOf(x)).toBe("traffic_light");
     for (const x of ["שומרים מרחק", "חשוב לשמור על מרחק", "שמירת מרחק"]) expect(idOf(x)).toBe("distance");
+  });
+  it("the name of every goal of the card shows its own animation", () => {
+    expect(LESSONS).toHaveLength(49);
+    const stageB = LESSONS.filter((l) => l.stage === "ב");
+    expect(stageB).toHaveLength(12);
+    for (const l of stageB) expect(l.scene).toBeDefined();
+    for (const l of stageB.filter((x) => x.scene !== "lane_change")) expect(idOf(l.title), l.title).toBe(l.scene);
+  });
+  it("every animation has captions inside its time", () => {
+    for (const [id, stages] of Object.entries(SCENE_STAGES) as [SceneId, [number, string][]][]) {
+      expect(stages.length, id).toBeGreaterThan(1);
+      expect(stages[0][0]).toBe(0);
+      stages.forEach(([at], i) => expect(at, id).toBeLessThan((stages[i + 1]?.[0] ?? SCENE_SECONDS[id]) - 0.4));
+    }
   });
   it("other uses of the same words show nothing", () => {
     for (const x of ["החניה מלאה", "מרחק הליכה מהבית", "אור יום"]) expect(idOf(x)).toBeUndefined();
