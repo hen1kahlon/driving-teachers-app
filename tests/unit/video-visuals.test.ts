@@ -1,14 +1,26 @@
 import { describe, expect, it } from "vitest";
+import { createCanvas } from "@napi-rs/canvas";
+import { LESSONS } from "../../src/lib/video/lessons";
+import { drawScene, SCENE_SIZE, SCENE_STAGES } from "../../src/lib/video/scenes";
 import { signSvg } from "../../src/lib/video/signs";
-import { planVisuals } from "../../src/lib/video/visuals";
+import { planVisuals, SCENE_SECONDS, type SceneId } from "../../src/lib/video/visuals";
 import type { Word } from "../../src/lib/video/words";
 
 const seq = (text: string, start = 0): Word[] => text.split(" ").map((w, i) => ({ w, s: start + i * 0.5, e: start + i * 0.5 + 0.4 }));
 
 describe("planVisuals", () => {
-  it("shows a stop sign when the sign is spoken", () => {
-    const v = planVisuals(seq("בתמרור עצור חייבים לעצור"), 30);
-    expect(v[0]).toMatchObject({ kind: "sign", id: "stop" });
+  it("shows how to stop when the stop sign or a full stop is spoken", () => {
+    expect(planVisuals(seq("בתמרור עצור חייבים לעצור"), 30)).toMatchObject([{ kind: "scene", id: "stop", start: 0 }]);
+    expect(planVisuals(seq("לא לעצור עצירה מלאה בתמרור עצור"), 30)).toMatchObject([{ kind: "scene", id: "stop", start: 1 }]);
+    expect(planVisuals(seq("מופיע עצור בדרך"), 30)[0]).toMatchObject({ kind: "sign", id: "stop" });
+  });
+  it("the verb to stop is not the stop sign", () => {
+    expect(planVisuals(seq("אפשר לעצור כאן"), 30)).toEqual([]);
+  });
+  it("shows a lane change, and a crossing in both spellings", () => {
+    expect(planVisuals(seq("לפני שמחליפים נתיב"), 30)[0]).toMatchObject({ kind: "scene", id: "lane_change" });
+    expect(planVisuals(seq("בודקים את השטח המת"), 30)[0]).toMatchObject({ kind: "scene", id: "lane_change" });
+    expect(planVisuals(seq("ליד מעבר חצייה."), 30)[0]).toMatchObject({ kind: "scene", id: "crosswalk" });
   });
   it("finds phrases, with a Hebrew prefix", () => {
     expect(planVisuals(seq("יש לתת זכות קדימה"), 30)[0]).toMatchObject({ id: "yield" });
@@ -33,6 +45,47 @@ describe("planVisuals", () => {
   });
   it("nothing for ordinary speech", () => {
     expect(planVisuals(seq("שלום לכולם ברוכים הבאים"), 30)).toEqual([]);
+  });
+});
+
+describe("more situations", () => {
+  const idOf = (text: string) => planVisuals(seq(text), 30)[0]?.id;
+  it("roundabout, parking, traffic light and distance", () => {
+    for (const x of ["נכנסים לכיכר בזהירות", "בכיכר, מאטים", "מעגל תנועה"]) expect(idOf(x)).toBe("roundabout");
+    for (const x of ["חניה במקביל", "איך לחנות במקביל", "בחנייה מקבילה"]) expect(idOf(x)).toBe("parallel_parking");
+    for (const x of ["הרמזור מתחלף", "עוצרים באור אדום"]) expect(idOf(x)).toBe("traffic_light");
+    for (const x of ["שומרים מרחק", "חשוב לשמור על מרחק", "שמירת מרחק"]) expect(idOf(x)).toBe("distance");
+  });
+  it("the name of every goal of the card shows its own animation", () => {
+    expect(LESSONS).toHaveLength(49);
+    expect(new Set(LESSONS.map((l) => l.scene)).size).toBe(49);
+    for (const l of LESSONS) expect(idOf(l.title), l.title).toBe(l.scene);
+  });
+  it("every animation has captions inside its time", () => {
+    for (const [id, stages] of Object.entries(SCENE_STAGES) as [SceneId, [number, string][]][]) {
+      expect(stages.length, id).toBeGreaterThan(1);
+      expect(stages[0][0]).toBe(0);
+      stages.forEach(([at], i) => expect(at, id).toBeLessThan((stages[i + 1]?.[0] ?? SCENE_SECONDS[id]) - 0.4));
+    }
+  });
+  it("other uses of the same words show nothing", () => {
+    for (const x of ["החניה מלאה", "מרחק הליכה מהבית", "אור יום"]) expect(idOf(x)).toBeUndefined();
+  });
+});
+
+describe("scenes", () => {
+  it("every animation is drawn, and fades in and out", () => {
+    const canvas = createCanvas(SCENE_SIZE, SCENE_SIZE), ctx = canvas.getContext("2d");
+    const middle = () => ctx.getImageData(SCENE_SIZE / 2, SCENE_SIZE / 2, 1, 1).data[3];
+    for (const [id, seconds] of Object.entries(SCENE_SECONDS) as [SceneId, number][]) {
+      drawScene(ctx, id, 0, seconds);
+      expect(middle()).toBe(0);
+      drawScene(ctx, id, seconds / 2, seconds);
+      expect(middle()).toBe(255);
+      expect(ctx.getImageData(0, 0, 1, 1).data[3]).toBe(0); // round corners
+      drawScene(ctx, id, seconds, seconds);
+      expect(middle()).toBe(0);
+    }
   });
 });
 
