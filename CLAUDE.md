@@ -27,6 +27,7 @@
 | דוח חודשי | `docs/monthly-report.md` | `src/lib/report`, `src/app/report` |
 | העלאה ועריכה של סרטונים | `docs/videos.md`, `docs/video-editing.md`, `docs/local-editing-he.md` | `src/lib/video`, `src/app/videos`, `worker` |
 | משימות לימוד והמחשות | `docs/video-editing.md` | `src/lib/video/lessons.ts`, `src/app/lessons`, `public/lesson-films` |
+| אמצעי המחשה ולוח ציור | `docs/aids.md` | `src/lib/board`, `src/app/aids`, `public/board` |
 | פרסום ברשתות | `docs/publishing.md` | `src/lib/social`, `src/app/social`, `src/app/connect` |
 | לידים ודף ציבורי | `docs/leads.md` | `src/lib/leads`, `src/app/leads`, `src/app/l` |
 | חבילות מנוי | `docs/plans.md` | `src/lib/plans`, `src/app/plan` |

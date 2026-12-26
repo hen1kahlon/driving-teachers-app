@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
-import { LESSONS, STAGES_OF_CARD, type Lesson } from "../src/lib/video/lessons";
+import { FILMS, LESSONS, STAGES_OF_CARD, type Lesson } from "../src/lib/video/lessons";
 import { drawScene, SCENE_SIZE, SCENE_STAGES } from "../src/lib/video/scenes";
 import type { SceneSigns } from "../src/lib/video/scene-kit";
 import { SCENE_SECONDS, type SceneId } from "../src/lib/video/visuals";
@@ -69,7 +69,7 @@ function filmFile(w: number, h: number, to: string, quality: string[]) {
 }
 
 /** One film for one goal, for the lessons screen: only the animation, on the white of the card. */
-async function siteFilm(l: Lesson, signs: SceneSigns, dir: string) {
+async function siteFilm(l: Pick<Lesson, "scene">, signs: SceneSigns, dir: string) {
   const size = 720, out = filmFile(size, size, join(dir, `${l.scene}.mp4`), ["-preset", "slow", "-crf", "26"]);
   const canvas = createCanvas(size, size), ctx = canvas.getContext("2d");
   const one = createCanvas(size, size), big = one.getContext("2d");
@@ -110,12 +110,12 @@ async function main() {
   if (!dir) throw new Error("npm run lessons -- <folder> [stage]");
   GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts");
   const ready = LESSONS.filter((l) => !stage || l.stage === stage);
-  const signs = await sceneSigns(ready.map((l) => l.scene));
+  const signs = await sceneSigns(FILMS.map((l) => l.scene));
   await mkdir(dir, { recursive: true });
   if (process.argv.includes("--site")) {
-    const left = [...ready];
+    const left = [...FILMS];
     await Promise.all([1, 2, 3].map(async () => { for (let l = left.shift(); l; l = left.shift()) await siteFilm(l, signs, dir); }));
-    console.log(`${ready.length} films`);
+    console.log(`${FILMS.length} films`);
     return;
   }
   for (const l of ready) await writeFile(join(dir, `${l.stage}-${l.chapter}-${l.n} ${l.title.replace(/[\\/:*?"<>|]/g, "")}.png`), picture(l, signs));

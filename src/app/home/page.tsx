@@ -93,6 +93,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Link className="btn" href="/deadlines">מועדי דיווח</Link>
       <Link className="btn" href="/leads">פניות</Link>
       <Link className="btn" href="/lessons">משימות לימוד</Link>
+      <Link className="btn" href="/aids">אמצעי המחשה ולוח ציור</Link>
       <Link className="btn" href="/videos">סרטונים</Link>
       <Link className="btn" href="/social">חיבור רשתות</Link>
       <Link className="btn" href="/plan">החבילה שלי</Link>

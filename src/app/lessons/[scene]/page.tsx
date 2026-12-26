@@ -1,41 +1,47 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LESSONS, STAGES_OF_CARD, stageOf } from "@/lib/video/lessons";
+import { FILMS, LESSONS, STAGES_OF_CARD, stageOf, TOPICS } from "@/lib/video/lessons";
 import { SCENE_STAGES } from "@/lib/video/scenes";
+import type { SceneId } from "@/lib/video/visuals";
 
-type Props = { params: Promise<{ scene: string }> };
-const at = async ({ params }: Props) => {
+type Props = { params: Promise<{ scene: string }>; searchParams: Promise<{ from?: string | string[] }> };
+const filmOf = async ({ params }: Props) => {
   const { scene } = await params;
-  return LESSONS.findIndex((l) => l.scene === scene);
+  return FILMS.find((f) => f.scene === scene);
 };
 
 export async function generateMetadata(props: Props) {
-  return { title: LESSONS[await at(props)]?.title ?? "משימות לימוד" };
+  return { title: (await filmOf(props))?.title ?? "משימות לימוד" };
 }
 
 export default async function LessonPage(props: Props) {
-  const i = await at(props);
-  const lesson = LESSONS[i];
-  if (!lesson) notFound();
-  const before = LESSONS[i - 1], after = LESSONS[i + 1];
+  const film = await filmOf(props);
+  if (!film) notFound();
+  const lesson = LESSONS.find((l) => l.scene === film.scene);
+  // From the page of all the aids, next and previous stay in the subject. From the student card, in the order of the card.
+  const topic = !lesson || (await props.searchParams).from === "aids" ? TOPICS.find((t) => t.scenes.includes(film.scene)) : undefined;
+  const order: SceneId[] = topic ? topic.scenes : LESSONS.map((l) => l.scene);
+  const i = order.indexOf(film.scene), before = order[i - 1], after = order[i + 1];
+  const from = topic ? "?from=aids" : "";
 
   return (
     <main>
-      <h1 style={{ marginBottom: 4 }}>{lesson.title}</h1>
-      <p className="muted">שלב {lesson.stage}: {STAGES_OF_CARD[stageOf(lesson.stage)]} · פרק {lesson.chapter} · משימה {lesson.n}</p>
+      <h1 style={{ marginBottom: 4 }}>{film.title}</h1>
+      <p className="muted">{topic || !lesson ? topic?.name : `שלב ${lesson.stage}: ${STAGES_OF_CARD[stageOf(lesson.stage)]} · פרק ${lesson.chapter} · משימה ${lesson.n}`}</p>
       {/* The key makes the browser load the next film when moving from goal to goal. */}
-      <video key={lesson.scene} className="lesson-film" src={`/lesson-films/${lesson.scene}.mp4`} aria-label={`המחשה: ${lesson.title}`} autoPlay muted loop playsInline controls />
+      <video key={film.scene} className="lesson-film" src={`/lesson-films/${film.scene}.mp4`} aria-label={`המחשה: ${film.title}`} autoPlay muted loop playsInline controls />
       <div className="card">
         <h2 style={{ marginTop: 0 }}>מה רואים</h2>
         <ol style={{ margin: 0, paddingInlineStart: 22 }}>
-          {SCENE_STAGES[lesson.scene].map(([from, words]) => <li key={from}>{words}</li>)}
+          {SCENE_STAGES[film.scene].map(([at, words]) => <li key={at}>{words}</li>)}
         </ol>
       </div>
       <div className="btn-row">
-        {before && <Link className="btn secondary" href={`/lessons/${before.scene}`}>הקודמת</Link>}
-        {after && <Link className="btn" href={`/lessons/${after.scene}`}>הבאה</Link>}
+        {before && <Link className="btn secondary" href={`/lessons/${before}${from}`}>הקודמת</Link>}
+        {after && <Link className="btn" href={`/lessons/${after}${from}`}>הבאה</Link>}
       </div>
-      <Link className="btn link" href={`/lessons?stage=${encodeURIComponent(lesson.stage)}`}>חזרה לרשימה</Link>
+      <Link className="btn secondary" href="/aids/board">לוח ציור</Link>
+      <Link className="btn link" href={topic || !lesson ? "/aids" : `/lessons?stage=${encodeURIComponent(lesson.stage)}`}>חזרה לרשימה</Link>
     </main>
   );
 }
