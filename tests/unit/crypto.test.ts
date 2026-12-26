@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
 import { decryptWithKey, encryptWithKey, generateDataKey } from "@/lib/crypto/envelope";
-import { AwsKmsKeyProvider, EnvKeyProvider, keyProviderFromEnv } from "@/lib/crypto/key-provider";
+import { EnvKeyProvider, keyProviderFromEnv } from "@/lib/crypto/key-provider";
 
 const ctx = { teacherId: "11111111-1111-4111-8111-111111111111", field: "national_id" };
 
@@ -52,8 +52,8 @@ describe("key providers", () => {
     expect(() => new EnvKeyProvider(randomBytes(16).toString("base64"), { realTeachersOpen: false })).toThrow();
   });
 
-  it("AWS KMS provider is an explicit open task, not a silent fallback", async () => {
-    await expect(new AwsKmsKeyProvider().wrap()).rejects.toThrow(/open task/);
-    expect(keyProviderFromEnv({ ENCRYPTION_KEY_PROVIDER: "aws-kms" } as unknown as NodeJS.ProcessEnv, { realTeachersOpen: false }).name).toBe("aws-kms");
+  it("asking for AWS KMS without its settings stops, and never falls back to the temporary key", () => {
+    const env = { ENCRYPTION_KEY_PROVIDER: "aws-kms", ENCRYPTION_MASTER_KEY: master };
+    expect(() => keyProviderFromEnv(env as unknown as NodeJS.ProcessEnv, { realTeachersOpen: false })).toThrow(/KMS_KEY_ARN/);
   });
 });

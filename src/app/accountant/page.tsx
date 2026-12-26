@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
 import { approvePackage, sendPackage } from "./actions";
 
+export const maxDuration = 300; // a package reads every document of the period, twice: clean and original
+
 const ERRORS: Record<string, string> = {
   no_accountant: "לא שמור מייל של רואה החשבון. אפשר להוסיף בעריכת הפרופיל.",
   not_configured: "שליחת מייל עוד לא הופעלה. אפשר להוריד את החבילה ולשלוח בעצמך.",
@@ -28,7 +30,7 @@ const agorot = (n: number) => fmtMoney(n / 100);
 export default async function AccountantPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string; approved?: string; sent?: string; error?: string }>;
+  searchParams: Promise<{ start?: string; approved?: string; left?: string; sent?: string; error?: string }>;
 }) {
   const sp = await searchParams;
   const teacherId = await signedInTeacher();
@@ -84,7 +86,7 @@ export default async function AccountantPage({
     <main>
       <TestBanner />
       <h1>חבילה לרואה החשבון</h1>
-      <p className="muted">הכנסות והוצאות של התקופה, גיליון אקסל מסכם ותיקייה עם המסמכים. שום דבר לא נשלח בלי אישור שלך.</p>
+      <p className="muted">הכנסות והוצאות של התקופה, גיליון אקסל מסכם ותיקיות עם המסמכים, גם נקיים לקריאה וגם המקור. שום דבר לא נשלח בלי אישור שלך.</p>
 
       <nav className="card" aria-label="תקופה">
         {recent.map(periodRow)}
@@ -98,6 +100,7 @@ export default async function AccountantPage({
 
       <h2>{periodLabel(chosen)}</h2>
       {sp.approved && <p className="ok" role="status">החבילה הוכנה. אפשר להוריד ולבדוק, ואז לשלוח.</p>}
+      {Number(sp.left) > 0 && <p className="notice">החבילה גדולה, ולכן {qty(Number(sp.left), "קובץ מקור אחד לא נכנס", "קובצי מקור לא נכנסו")} אליה. העמודים הנקיים של כל ההוצאות נמצאים בה, והמקור שמור באפליקציה.</p>}
       {sp.sent && <p className="ok" role="status">החבילה נשלחה לרואה החשבון.</p>}
       {sp.error && <p className="error" role="alert">{ERRORS[sp.error] ?? "משהו השתבש."}</p>}
       {inProgress && <p className="notice">התקופה עוד לא הסתיימה, והסכומים יעודכנו עד סופה.</p>}

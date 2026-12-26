@@ -68,7 +68,7 @@ export async function approvePackage(formData: FormData) {
     details: { income_docs: built.incomeDocs, expense_docs: built.expenseDocs, missing_docs: built.missing },
   });
   revalidatePath("/accountant");
-  redirect(`/accountant?start=${period.start}&approved=1`);
+  redirect(`/accountant?start=${period.start}&approved=1${built.originalsLeftOut ? `&left=${built.originalsLeftOut}` : ""}`);
 }
 
 /** Teacher confirmed sending to the accountant saved in their own profile. */

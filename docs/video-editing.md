@@ -6,7 +6,7 @@ Statuses: uploading → uploaded → transcribing → transcript_ready → rende
 
 Rendering (`src/lib/video/*`, pure and tested): cut silences longer than 0.6 s (0.12 s padding), 2–4 words per caption with the spoken word in a bright colour, an emoji for a few keywords (motorcycle, car, test, licence, helmet…), 1080x1920, a 3 s end card, ASS subtitles through ffmpeg. Transcript text is stripped of ASS control characters.
 
-Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims one job at a time, the longest waiting first, by status change, so two workers never take one (`src/lib/video/queue.ts`). While it works it marks the video once a minute; a video with no sign of life for 15 minutes (the worker crashed) becomes `failed` with code `interrupted`, the minutes go back and the teacher can retry. Once an hour it removes the files of old videos (`videos.md`). Logs only codes and counts.
+Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and a transcription key; claims one job at a time, the longest waiting first, by status change, so two workers never take one (`src/lib/video/queue.ts`). While it works it marks the video once a minute; a video with no sign of life for 15 minutes (the worker crashed) becomes `failed` with code `interrupted`, the minutes go back and the teacher can retry. Once an hour it removes the files of old videos (`videos.md`). Logs only codes and counts.
 
 Captions: Hebrew order is set in the style and at the start of each line, lines are broken by our code (22 characters), and a caption never overlaps the next one. The end card sits on a dark layer. Rendering works on Windows paths too.
 
@@ -14,10 +14,20 @@ Faults the teacher can understand (`WORK_ERRORS` in `rules.ts`): no sound in the
 
 Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription, a real worker server, the Heebo font.
 
-Cost: transcription about half a cent per minute; the server is a fixed monthly cost. Plans/limits per teacher (monthly minutes) are to be added with the subscription tiers.
+## Transcription services
 
-Not yet: publishing (3ג), per-teacher minute caps, background music, b-roll, other aspect ratios, preview of captions before rendering.
-Setup still needed from Hen: an OpenAI account and key, a worker server, the Heebo font files.
+`src/lib/video/transcribe.ts` hides three services behind one function: Soniox (`stt-async-v6`, Europe), ElevenLabs (`scribe_v3`) and OpenAI (`whisper-1`, closes on 2027-02-26, a temporary fallback). `TRANSCRIBE_PROVIDER` picks one; when it is empty, the first that has a key. A wrong name stops the work and never moves the audio to another service. Every fault is a code that starts with `transcribe_`, and gives the minutes back.
+- Only the sound is sent, under a fixed file name. Soniox: the audio and the text are deleted as soon as the answer was read.
+- Soniox answers in pieces of words; `wordsFromTokens` joins them by the spaces of the full text. **Not yet seen with a real answer.**
+- **Choosing (Q2):** `npm run transcribe:compare -- video.mp4 --correct text.txt` runs every service that has a key, counts mistakes and saves the words for `npm run edit:file -- video.mp4 --transcript <file>`. Invented videos only.
+
+## Where it runs
+- Hen's computer for now: double-click `worker/start.cmd`. It checks everything first (`npm run worker:check`) and works while the window is open.
+- A server before the pilot: `worker/install-server.sh` on Ubuntu 24.04. It installs, runs as a user without rights and starts again by itself. Tried on 2026-12-26 in a clean Ubuntu container, without the system service itself.
+- Settings: `.env.worker.example`.
+
+Not yet: publishing (3ג), background music, b-roll, other aspect ratios, preview of captions before rendering.
+Setup still needed from Hen: `setup-guide-he.md`.
 
 ## המחשות (stage 3ג)
 

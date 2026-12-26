@@ -1,7 +1,7 @@
 // Editing worker. Runs on its own small server (not on Vercel): it needs ffmpeg and minutes of CPU.
-//   Needs: ffmpeg + ffprobe installed, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, OPENAI_API_KEY,
-//   optional OPENAI_TRANSCRIBE_MODEL (default whisper-1), FONTS_DIR (folder with the Heebo font).
-//   Start:  npx tsx worker/edit-worker.ts        (loops; one job at a time)
+//   Needs: ffmpeg + ffprobe installed and the settings in .env.worker.example (Supabase, one transcription key, the Heebo font).
+//   Check:  npm run worker:check
+//   Start:  npm run worker        (loops; one job at a time)
 import { createClient } from "@supabase/supabase-js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -12,6 +12,7 @@ import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
 import { claimNextVideo, failLostJobs, withHeartbeat } from "../src/lib/video/queue";
 import { removeExpiredVideos } from "../src/lib/video/retention";
+import { pickTranscriber, transcribeAudio } from "../src/lib/video/transcribe";
 import { prepareOverlays } from "./visuals";
 import { planVisuals } from "../src/lib/video/visuals";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
@@ -41,6 +42,8 @@ async function download(path: string, to: string) {
 }
 
 async function transcribe(row: { id: string; teacher_id: string; file_path: string }) {
+  const service = pickTranscriber(process.env);
+  if (!service) throw new Error("transcribe_no_key"); // before anything is downloaded or counted
   const dir = await mkdtemp(join(tmpdir(), "vid-"));
   try {
     const raw = join(dir, "raw"), mp3 = join(dir, "a.mp3");
@@ -57,17 +60,7 @@ async function transcribe(row: { id: string; teacher_id: string; file_path: stri
     await run("ffmpeg", ["-y", "-i", raw, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3]);
     const size = (await stat(mp3)).size;
     if (size > 24 * 1024 * 1024) throw new Error("too_long");
-    const form = new FormData();
-    form.set("file", new Blob([await readFile(mp3)], { type: "audio/mpeg" }), "a.mp3");
-    form.set("model", process.env.OPENAI_TRANSCRIBE_MODEL || "whisper-1");
-    form.set("language", "he");
-    form.set("response_format", "verbose_json");
-    form.append("timestamp_granularities[]", "word");
-    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(600_000) }).catch(() => null);
-    if (!res) throw new Error("transcribe_network");
-    if (!res.ok) throw new Error(`transcribe_http_${res.status}`);
-    const json = (await res.json()) as { words?: { word: string; start: number; end: number }[] };
-    const words: Word[] = (json.words ?? []).map((x) => ({ w: x.word.trim(), s: x.start, e: x.end })).filter((x) => x.w);
+    const words = await transcribeAudio(service, await readFile(mp3));
     if (!words.length) throw new Error("no_speech");
     const saved = await db.from("videos").update({ transcript: words, duration_seconds: dur, status: "transcript_ready", error_code: null }).eq("id", row.id);
     if (saved.error) throw new Error("save_failed");
@@ -123,8 +116,8 @@ async function tick(): Promise<boolean> {
 }
 
 // Failures that are ours (not the teacher's file): the minutes go back, once.
-const OUR_FAULT = new Set(["claim_failed", "transcribe_network", "download_failed", "upload_failed", "save_failed", "ffmpeg_failed", "ffprobe_failed", "scene_failed", "failed"]);
-const isOurs = (code: string) => OUR_FAULT.has(code) || code.startsWith("transcribe_http_"); // any refusal of the transcription service: a wrong key, no credit, too busy
+const OUR_FAULT = new Set(["claim_failed", "download_failed", "upload_failed", "save_failed", "ffmpeg_failed", "ffprobe_failed", "scene_failed", "failed"]);
+const isOurs = (code: string) => OUR_FAULT.has(code) || code.startsWith("transcribe_"); // any fault of the transcription service: a wrong key, no credit, too busy, no answer
 async function fail(id: string, e: unknown) {
   const code = (e instanceof Error ? e.message : "failed").split(":")[0].slice(0, 40);
   if (isOurs(code)) await db.rpc("refund_video_minutes", { p_video: id });

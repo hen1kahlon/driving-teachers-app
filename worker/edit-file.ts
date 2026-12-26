@@ -1,6 +1,6 @@
 // Edits one video file on this computer, with no database and no app. For trying the editing out.
-//   Needs: ffmpeg + ffprobe, OPENAI_API_KEY (unless --transcript is given), the Heebo font in worker/fonts (or FONTS_DIR).
-//   Run:   npx tsx worker/edit-file.ts <video> [--style clean|colorful|minimal] [--name "..."] [--city "..."] [--phone "..."] [--no-visuals] [--transcript words.json]
+//   Needs: ffmpeg + ffprobe, a transcription key in .env.worker (unless --transcript is given), the Heebo font in worker/fonts (or FONTS_DIR).
+//   Run:   npm run edit:file -- <video> [--style clean|colorful|minimal] [--name "..."] [--city "..."] [--phone "..."] [--no-visuals] [--transcript words.json]
 //   Result: <video>.edited.mp4 next to the original.
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -10,6 +10,7 @@ import { buildAss } from "../src/lib/video/ass";
 import { renderArgs } from "../src/lib/video/ffmpeg";
 import { planVisuals } from "../src/lib/video/visuals";
 import { keepSegments, remapWords, totalLength, type Word } from "../src/lib/video/words";
+import { pickTranscriber, transcribeAudio } from "../src/lib/video/transcribe";
 import { prepareOverlays } from "./visuals";
 
 function run(cmd: string, args: string[]): Promise<string> {
@@ -28,7 +29,7 @@ const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? 
 const input = args.find((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--") && args[i - 1] !== "--no-visuals"));
 
 async function main() {
-  if (!input) throw new Error("חסר קובץ וידאו. דוגמה: npx tsx worker/edit-file.ts video.mp4");
+  if (!input) throw new Error("חסר קובץ וידאו. דוגמה: npm run edit:file -- video.mp4");
   const style = (flag("style") ?? "clean") as "clean" | "colorful" | "minimal";
   const dir = await mkdtemp(join(tmpdir(), "edit-"));
   try {
@@ -37,19 +38,11 @@ async function main() {
     const tfile = flag("transcript");
     if (tfile) words = JSON.parse(await readFile(tfile, "utf8"));
     else {
-      if (!process.env.OPENAI_API_KEY) throw new Error("חסר OPENAI_API_KEY");
+      const service = pickTranscriber(process.env);
+      if (!service) throw new Error("חסר מפתח תמלול בקובץ .env.worker");
       const mp3 = join(dir, "a.mp3");
       await run("ffmpeg", ["-y", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", mp3]);
-      const form = new FormData();
-      form.set("file", new Blob([await readFile(mp3)], { type: "audio/mpeg" }), "a.mp3");
-      form.set("model", process.env.OPENAI_TRANSCRIBE_MODEL || "whisper-1");
-      form.set("language", "he");
-      form.set("response_format", "verbose_json");
-      form.append("timestamp_granularities[]", "word");
-      const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form });
-      if (!res.ok) throw new Error(`התמלול נכשל (${res.status})`);
-      const json = (await res.json()) as { words?: { word: string; start: number; end: number }[] };
-      words = (json.words ?? []).map((x) => ({ w: x.word.trim(), s: x.start, e: x.end })).filter((x) => x.w);
+      words = await transcribeAudio(service, await readFile(mp3));
     }
     if (!words.length) throw new Error("לא זוהה דיבור בסרטון");
     const segs = keepSegments(words, dur);

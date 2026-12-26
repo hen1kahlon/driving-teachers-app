@@ -6,6 +6,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { selectAll } from "@/lib/supabase/select-all";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
 import { BUCKET as EXPENSE_BUCKET } from "@/lib/expenses/ingest";
+import { detectKind } from "@/lib/expenses/split";
 import { withAlphaVat } from "@/lib/income/alpha-vat";
 import { monthLabel, periodLabel, type Period } from "./period";
 import { summarize, toAgorot, type Category, type ExpenseInput, type IncomeLineInput, type PeriodSummary } from "./summary";
@@ -14,6 +15,14 @@ import { CATEGORY_HE, buildWorkbook, type ExpenseDocRow, type IncomeDocRow } fro
 export const PACKAGE_BUCKET = "accountant-packages";
 /** Resend accepts up to 40MB per email; stay below it. */
 export const MAX_EMAIL_BYTES = 35 * 1024 * 1024;
+/** Storage keeps files of up to 50MB; stay below it. Originals that would pass this are left out, and the package says so. */
+export const MAX_PACKAGE_BYTES = 46 * 1024 * 1024;
+const EXTENSION: Record<string, string> = { pdf: "pdf", jpeg: "jpg", camera: "jpg", png: "png", webp: "webp", zip: "zip" };
+/** By the file's own first bytes, then by what was saved when it was uploaded. */
+export const originalExtension = (b: Uint8Array, kind: string) => {
+  const k = detectKind(b);
+  return EXTENSION[k === "unknown" ? kind : k] ?? "bin";
+};
 
 const SOURCE_HE: Record<string, string> = { adi_mobile: "עדי מובייל", alpha_drive: "אלפא דרייב" };
 
@@ -114,10 +123,10 @@ const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").rep
 
 /**
  * Builds the zip for the period: the Excel summary, the original income
- * reports, and every counted expense document. Called only after the teacher
+ * reports, and every counted expense document (the clean page, and the file as it was uploaded). Called only after the teacher
  * approved. Everything is decrypted here, in memory, and encrypted again before storage.
  */
-export async function buildPackage(teacherId: string, period: Period): Promise<{ zip: Uint8Array; incomeDocs: number; expenseDocs: number; missing: number }> {
+export async function buildPackage(teacherId: string, period: Period): Promise<{ zip: Uint8Array; incomeDocs: number; expenseDocs: number; missing: number; originalsLeftOut: number }> {
   const key = await getOrCreateDataKey(teacherId);
   const svc = createServiceClient();
   const supabase = await createClient();
@@ -157,6 +166,8 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
   const dec = (id: string, field: string, v: string | null) => (v ? decryptWithKey(key, v, { teacherId, field: `expense_${field}:${id}` }) : null);
   const countedPages = d.pages.filter((p) => p.counted).sort((a, b) => (a.doc_date ?? a.month).localeCompare(b.doc_date ?? b.month));
   const used = new Set<string>();
+  const firstName = new Map<string, string>(); // upload -> the name of its first page, so the two folders read alike
+  const uploadOf: string[] = []; // same order as expenseDocs
   for (const p of countedPages) {
     const { data: blob, error } = await svc.storage.from(EXPENSE_BUCKET).download(p.image_path);
     if (error || !blob) throw new Error("storage_failed");
@@ -167,6 +178,8 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
     let name = `${p.month.slice(0, 7)}/${p.doc_date ?? p.month}_${CATEGORY_HE[cat]}_${(total / 100).toFixed(2)}`;
     for (let n = 1; used.has(name); n++) name = `${name.replace(/_\d+$/, "")}_${n + 1}`;
     used.add(name);
+    if (!firstName.has(p.upload_id)) firstName.set(p.upload_id, name);
+    uploadOf.push(p.upload_id);
     const file = `${name}.jpg`;
     files[`מסמכי הוצאות/${file}`] = new Uint8Array(jpeg);
     expenseDocs.push({
@@ -183,13 +196,38 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
     });
   }
 
+  // The originals, unchanged. One file can hold several documents (a PDF of receipts), and then it appears once.
+  const originals = new Map<string, string>();
+  let size = Object.values(files).reduce((n, f) => n + f.length, 0);
+  const uploadIds = [...firstName.keys()];
+  const uploads: { id: string; file_path: string; file_kind: string }[] = [];
+  for (let i = 0; i < uploadIds.length; i += 100) {
+    const { data, error } = await supabase.from("expense_uploads").select("id, file_path, file_kind").in("id", uploadIds.slice(i, i + 100));
+    if (error) throw new Error("uploads_read_failed");
+    uploads.push(...data);
+  }
+  if (uploads.length !== uploadIds.length) throw new Error("uploads_read_failed");
+  const byId = new Map(uploads.map((u) => [u.id, u]));
+  for (const [uploadId, name] of firstName) {
+    const u = byId.get(uploadId)!;
+    const { data: blob, error } = await svc.storage.from(EXPENSE_BUCKET).download(u.file_path);
+    if (error || !blob) throw new Error("storage_failed");
+    if (size + blob.size > MAX_PACKAGE_BYTES) continue;
+    const bytes = new Uint8Array(decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: `expense_file:${u.id}` }));
+    const file = `מסמכי הוצאות - מקור/${name}.${originalExtension(bytes, u.file_kind)}`;
+    files[file] = bytes;
+    originals.set(uploadId, file);
+    size += bytes.length;
+  }
+  expenseDocs.forEach((doc, i) => { doc.original = originals.get(uploadOf[i]) ?? null; });
+
   const summary = summarize(period.months, d.lines, d.pages);
   const workbook = await buildWorkbook({ period, summary, incomeDocs, expenseDocs, teacherName: d.profile.full_name, alphaVatFromTotal: d.alphaVatConfirmed && counted.some((l) => l.source === "alpha_drive") });
   files[`סיכום ${periodLabel(period)}.xlsx`] = new Uint8Array(workbook);
 
   const zip = zipSync(files, { level: 1 });
   logEvent({ event: "accountant.package", status: "built", step: String(period.months.length) });
-  return { zip, incomeDocs: incomeDocs.length, expenseDocs: expenseDocs.length, missing: att.expensesWaiting + att.expensesUnreadable + att.expensesPossibleDuplicate };
+  return { zip, incomeDocs: incomeDocs.length, expenseDocs: expenseDocs.length, missing: att.expensesWaiting + att.expensesUnreadable + att.expensesPossibleDuplicate, originalsLeftOut: firstName.size - originals.size };
 }
 
 export function packageFileName(period: Period) {

@@ -19,9 +19,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return new NextResponse("Not found", { status: 404 });
   }
   const name = packageFileName(periodFromRange(pkg.period_start, pkg.period_end));
-  return new NextResponse(new Uint8Array(zip), {
+  // As a stream: a package with the originals can be larger than what the host allows in one answer.
+  return new NextResponse(new Blob([new Uint8Array(zip)]).stream(), {
     headers: {
       "content-type": "application/zip",
+      "content-length": String(zip.length),
       "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",

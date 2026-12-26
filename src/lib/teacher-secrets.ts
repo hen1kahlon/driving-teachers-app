@@ -1,6 +1,6 @@
 import "server-only";
 import { decryptWithKey, encryptWithKey, generateDataKey } from "@/lib/crypto/envelope";
-import { keyProviderFromEnv } from "@/lib/crypto/key-provider";
+import { EnvKeyProvider, keyProviderFromEnv } from "@/lib/crypto/key-provider";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export type SecretField =
@@ -28,8 +28,16 @@ async function realTeachersOpen(): Promise<boolean> {
  * `teacherId` must come from the verified session, never from the request body.
  */
 export async function getOrCreateDataKey(teacherId: string): Promise<Buffer> {
-  const provider = keyProviderFromEnv(process.env, { realTeachersOpen: await realTeachersOpen() });
+  const open = await realTeachersOpen();
+  const provider = keyProviderFromEnv(process.env, { realTeachersOpen: open });
   const svc = createServiceClient();
+  const unwrap = (r: { wrapped_key: string; key_provider: string }) => {
+    if (r.key_provider === provider.name) return provider.unwrap(r.wrapped_key);
+    // Between switching to KMS and moving the keys (/admin/connections), a key that was not moved yet still opens.
+    // Only before launch: with real teachers the old master key is refused.
+    if (provider.name === "aws-kms" && r.key_provider === "env") return new EnvKeyProvider(process.env.ENCRYPTION_MASTER_KEY, { realTeachersOpen: open }).unwrap(r.wrapped_key);
+    throw new Error("teacher key was made by a different key provider");
+  };
 
   const { data: row, error } = await svc
     .from("teacher_keys")
@@ -38,12 +46,7 @@ export async function getOrCreateDataKey(teacherId: string): Promise<Buffer> {
     .maybeSingle();
   if (error) throw new Error("could not read teacher key");
 
-  if (row) {
-    if (row.key_provider !== provider.name) {
-      throw new Error("teacher key was made by a different key provider; run the key migration");
-    }
-    return provider.unwrap(row.wrapped_key);
-  }
+  if (row) return unwrap(row);
 
   const dek = generateDataKey();
   const wrapped = await provider.wrap(dek);
@@ -54,11 +57,11 @@ export async function getOrCreateDataKey(teacherId: string): Promise<Buffer> {
     // Another request created it first; use that one.
     const { data: again } = await svc
       .from("teacher_keys")
-      .select("wrapped_key")
+      .select("wrapped_key, key_provider")
       .eq("user_id", teacherId)
       .single();
     if (!again) throw new Error("could not store teacher key");
-    return provider.unwrap(again.wrapped_key);
+    return unwrap(again);
   }
   return dek;
 }
