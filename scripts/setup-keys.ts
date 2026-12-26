@@ -97,41 +97,34 @@ async function askGroup(g: Group): Promise<Record<string, string> | null> {
   return values;
 }
 
-/** What the owner just copied. Read only after they pressed Enter, never shown, and used only if it looks like a missing key. */
-const clipboard = () => (process.platform === "win32" ? (spawnSync("powershell.exe", ["-NoProfile", "-Command", "Get-Clipboard -Raw"], { encoding: "utf8" }).stdout ?? "").trim() : "");
-const clearClipboard = () => { if (process.platform === "win32") spawnSync("powershell.exe", ["-NoProfile", "-Command", "Set-Clipboard -Value ' '"]); };
-
-/** Two keys, in any order: the owner copies one and presses Enter. Returns whether the editing can start. */
+/** The two keys of the editing computer, in a normal window with two fields. Returns whether the editing can start. */
 async function videoKeys(): Promise<boolean> {
-  const missing = () => [
-    ...(saved("SUPABASE_SECRET_KEY") ? [] : [{ name: "SUPABASE_SECRET_KEY", title: "Supabase", id: "", looks: /^sb_secret_[\w-]{20,}$/, where: "תחת Secret keys, סימן ההעתקה ליד המפתח שמתחיל ב-sb_secret_" }]),
-    ...(saved("ELEVENLABS_API_KEY") || saved("SONIOX_API_KEY") ? [] : [{ name: "ELEVENLABS_API_KEY", title: "ElevenLabs", id: "elevenlabs", looks: /^sk_[\w-]{20,}$/, where: "Create API key, עם הרשאה ל-Speech to Text בלבד" }]),
-  ];
+  const missing = () => [...(saved("SUPABASE_SECRET_KEY") ? [] : ["supabase"]), ...(saved("ELEVENLABS_API_KEY") || saved("SONIOX_API_KEY") ? [] : ["elevenlabs"])];
   if (!saved("NEXT_PUBLIC_SUPABASE_URL")) {
     const v = await question("  כתובת הפרויקט ב-Supabase (https://...supabase.co)");
-    if (/^https:\/\/[a-z]{20}\.supabase\.co\/?$/.test(v)) toWorker("NEXT_PUBLIC_SUPABASE_URL", v);
+    if (!/^https:\/\/[a-z]{20}\.supabase\.co\/?$/.test(v)) { console.log("  זו לא כתובת של פרויקט."); return false; }
+    toWorker("NEXT_PUBLIC_SUPABASE_URL", v);
   }
   // The saved address names the project, so its own keys page opens and not the list of projects.
   const ref = /^NEXT_PUBLIC_SUPABASE_URL=https:\/\/([a-z]{20})\./m.exec(readFileSync(WORKER_FILE, "utf8"))?.[1] ?? "_";
-  const pages: Record<string, string> = { Supabase: `https://supabase.com/dashboard/project/${ref}/settings/api-keys`, ElevenLabs: "https://elevenlabs.io/app/settings/api-keys" };
-  console.log("\nמפתחות לעריכת הסרטונים. הם נשמרים רק במחשב הזה, ולא מוצגים על המסך.\nלא צריך להדביק: מעתיקים מפתח בדפדפן, חוזרים לכאן ולוחצים Enter. הסדר לא משנה.");
-  for (const m of missing()) openPage(pages[m.title]);
-  for (let left = missing(), tries = 0; left.length && tries < 12; left = missing(), tries++) {
-    console.log(`\nעוד חסר:\n${left.map((m) => `  ${m.title}: ${m.where}`).join("\n")}`);
-    const value = (await question("  העתקת מפתח? Enter", true)) || clipboard();
-    const m = left.find((x) => x.looks.test(value));
-    if (!m) { console.log("  מה שהועתק הוא לא אחד המפתחות האלה. לא נשמר כלום. מעתיקים שוב ולוחצים Enter."); continue; }
-    if (m.id) {
-      const [r] = await checkConnections(Object.values(TRANSCRIBE_SERVICES).filter((s) => s.id === m.id), { [m.name]: value }, { probe: true });
-      console.log(`  בדיקה: ${STATUS_TEXT[r.status]}${r.note ? `. ${r.note}` : ""}`);
-      if (r.status === "refused") { console.log("  לא נשמר. צריך ליצור מפתח חדש."); continue; }
+  let message = "";
+  while (missing().length) {
+    console.log("\nנפתח חלון עם שדות למפתחות. מדביקים שם ולוחצים שמירה.");
+    const w = spawnSync("powershell.exe", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", "scripts/keys-window.ps1", "-Need", missing().join(","), "-Message", message, "-SupabasePage", `https://supabase.com/dashboard/project/${ref}/settings/api-keys`], { encoding: "utf8" });
+    if (w.status !== 0) { console.log(w.status === 2 ? "\nהחלון נסגר בלי שמירה. מה שנשמר קודם נשאר, ואפשר להריץ שוב." : "\nהחלון לא נפתח."); return false; }
+    const got = JSON.parse(w.stdout) as { supabase?: string; elevenlabs?: string };
+    message = "";
+    if (got.supabase) toWorker("SUPABASE_SECRET_KEY", got.supabase);
+    if (got.elevenlabs) {
+      const [r] = await checkConnections(Object.values(TRANSCRIBE_SERVICES).filter((s) => s.id === "elevenlabs"), { ELEVENLABS_API_KEY: got.elevenlabs }, { probe: true });
+      console.log(`  בדיקה של ElevenLabs: ${STATUS_TEXT[r.status]}${r.note ? `. ${r.note}` : ""}`);
+      if (r.status === "refused") message = "refused";
+      else toWorker("ELEVENLABS_API_KEY", got.elevenlabs);
     }
-    toWorker(m.name, value);
-    clearClipboard();
+    if (!message && missing().length) message = "again";
   }
-  const ready = saved("NEXT_PUBLIC_SUPABASE_URL") && missing().length === 0;
-  console.log(ready ? "\nשני המפתחות שמורים. העריכה מתחילה עכשיו." : "\nעוד חסר מפתח. מה שנשמר נשאר, ואפשר להריץ שוב.");
-  return ready;
+  console.log("\nשני המפתחות שמורים. העריכה מתחילה עכשיו.");
+  return true;
 }
 
 async function main() {
