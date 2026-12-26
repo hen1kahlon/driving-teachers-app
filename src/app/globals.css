@@ -60,11 +60,23 @@ input[dir="ltr"] { text-align: right; }
 /* Drawing board */
 .tabs button[aria-pressed="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
 .board { margin: 8px 0; }
-.board-stage { display: block; width: 100%; height: auto; border-radius: var(--radius); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #7bb661; }
+.board-view { position: relative; border-radius: var(--radius); overflow: hidden; background: #6c9455; }
+.board-ground { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
+.board-stage { position: relative; display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: transform; }
 .board-item { cursor: grab; outline: none; }
 .board-item:focus-visible > circle:first-child { stroke: #1a5fd0; stroke-width: 4px; }
 .board-blink { animation: board-blink 0.8s steps(1) infinite; }
 @keyframes board-blink { 50% { opacity: 0.15; } }
+/* A traffic light that changes by itself: red, red and yellow, green, green that blinks, yellow. */
+.board-auto.red { animation: board-red 14s steps(1) infinite; }
+.board-auto.yellow { animation: board-yellow 14s steps(1) infinite; }
+.board-auto.green { animation: board-green 14s steps(1) infinite; }
+@keyframes board-red { 0% { opacity: 1; } 38%, 100% { opacity: 0; } }
+@keyframes board-yellow { 0% { opacity: 0; } 28% { opacity: 1; } 38% { opacity: 0; } 86%, 100% { opacity: 1; } }
+@keyframes board-green { 0% { opacity: 0; } 38% { opacity: 1; } 68% { opacity: 0; } 71% { opacity: 1; } 74% { opacity: 0; } 77% { opacity: 1; } 80% { opacity: 0; } 83% { opacity: 1; } 86%, 100% { opacity: 0; } }
+.board-defs { position: absolute; width: 0; height: 0; }
+.board-play { width: 100%; margin: 0 0 6px; }
+.board-hint { margin: 0 0 6px; font-size: 0.9rem; }
 .board-tools { margin-top: 8px; }
 .board-tools .tabs { margin: 8px 0; gap: 6px; }
 .board-tools .tabs button { padding: 10px 2px; }
@@ -75,12 +87,15 @@ input[dir="ltr"] { text-align: right; }
 .board-row button:disabled { opacity: 0.45; cursor: default; }
 .board-row button.danger { color: var(--danger); }
 .board-row button[aria-pressed="true"], .board-shelf button[aria-pressed="true"] { border-color: var(--primary); background: #eef4ff; box-shadow: 0 0 0 1px var(--primary); }
+.board-looks { flex-wrap: wrap; }
+.board-looks button { flex: 1 0 auto; padding: 4px 8px; }
 .board-color span { display: block; width: 26px; height: 26px; margin: auto; border-radius: 50%; border: 1px solid #0004; }
 .board-shelf { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
 .board-shelf button { flex: none; width: 84px; padding: 6px 4px; line-height: 1.2; font-size: 0.82rem; }
 .board-shelf svg, .board-shelf img { display: block; width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 6px; object-fit: contain; }
 .board.full { position: fixed; inset: 0; z-index: 40; margin: 0; padding: 8px; background: var(--bg); display: flex; flex-direction: column; }
-.board.full .board-stage { flex: 1; min-height: 0; }
+.board.full .board-view { flex: 1; min-height: 0; }
+.board.full .board-stage { height: 100%; }
 .board.full .board-tools { flex: none; }
 @media (orientation: landscape) and (max-height: 600px) {
   .board.full { flex-direction: row; gap: 8px; }
