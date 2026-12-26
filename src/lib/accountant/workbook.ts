@@ -28,6 +28,8 @@ export type ExpenseDocRow = {
   vat: number;
   total: number;
   file: string;
+  /** The file as the teacher uploaded it, inside the package. */
+  original: string;
 };
 
 const ILS = '#,##0.00;[Red]-#,##0.00';
@@ -105,13 +107,13 @@ export async function buildWorkbook(args: {
 
   // 3. Expense documents
   const exp = wb.addWorksheet("הוצאות", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-  header(exp.addRow(["תאריך", "ספק", "מספר עוסק", "מספר חשבונית", "סוג", "לפני מע\"מ", "מע\"מ", "כולל מע\"מ", "קובץ בתיקיית המסמכים"]));
+  header(exp.addRow(["תאריך", "ספק", "מספר עוסק", "מספר חשבונית", "סוג", "לפני מע\"מ", "מע\"מ", "כולל מע\"מ", "קובץ בתיקיית המסמכים", "קובץ מקור"]));
   for (const d of [...args.expenseDocs].sort((a, b) => (a.date ?? a.month).localeCompare(b.date ?? b.month))) {
-    exp.addRow([day(d.date), d.vendor ?? "", d.vendorBusinessId ?? "", d.invoiceNumber ?? "", CATEGORY_HE[d.category ?? "other"], money(d.beforeVat), money(d.vat), money(d.total), d.file]);
+    exp.addRow([day(d.date), d.vendor ?? "", d.vendorBusinessId ?? "", d.invoiceNumber ?? "", CATEGORY_HE[d.category ?? "other"], money(d.beforeVat), money(d.vat), money(d.total), d.file, d.original]);
   }
-  exp.columns = [{ width: 12 }, { width: 26 }, { width: 14 }, { width: 16 }, { width: 10 }, { width: 14 }, { width: 12 }, { width: 14 }, { width: 44 }];
+  exp.columns = [{ width: 12 }, { width: 26 }, { width: 14 }, { width: 16 }, { width: 10 }, { width: 14 }, { width: 12 }, { width: 14 }, { width: 44 }, { width: 44 }];
   for (const c of [6, 7, 8]) exp.getColumn(c).numFmt = ILS;
-  exp.autoFilter = { from: "A1", to: "I1" };
+  exp.autoFilter = { from: "A1", to: "J1" };
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

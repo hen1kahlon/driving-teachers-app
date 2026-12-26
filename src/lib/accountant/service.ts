@@ -1,19 +1,31 @@
 import "server-only";
-import { zipSync } from "fflate";
+
 import { decryptBytes, decryptWithKey, encryptBytes } from "@/lib/crypto/envelope";
 import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { selectAll } from "@/lib/supabase/select-all";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
 import { BUCKET as EXPENSE_BUCKET } from "@/lib/expenses/ingest";
+import { detectKind } from "@/lib/expenses/split";
 import { withAlphaVat } from "@/lib/income/alpha-vat";
 import { monthLabel, periodLabel, type Period } from "./period";
 import { summarize, toAgorot, type Category, type ExpenseInput, type IncomeLineInput, type PeriodSummary } from "./summary";
 import { CATEGORY_HE, buildWorkbook, type ExpenseDocRow, type IncomeDocRow } from "./workbook";
+import { ZipWriter } from "./zip";
 
 export const PACKAGE_BUCKET = "accountant-packages";
-/** Resend accepts up to 40MB per email; stay below it. */
-export const MAX_EMAIL_BYTES = 35 * 1024 * 1024;
+/** One email. In the mail a file grows by a third, and many mailboxes refuse more than 25MB. A larger package goes in several emails. */
+export const MAX_EMAIL_BYTES = 18 * 1024 * 1024;
+/** Above this the teacher downloads and sends the package. */
+export const MAX_MAILED_BYTES = 250 * 1024 * 1024;
+/** Storage keeps files of up to 50MB, so a package is kept in pieces and has no such limit itself. */
+const PART_BYTES = 40 * 1024 * 1024;
+const EXTENSION: Record<string, string> = { pdf: "pdf", jpeg: "jpg", camera: "jpg", png: "png", webp: "webp", zip: "zip" };
+/** By the file's own first bytes, then by what was saved when it was uploaded. */
+export const originalExtension = (b: Uint8Array, kind: string) => {
+  const k = detectKind(b);
+  return EXTENSION[k === "unknown" ? kind : k] ?? "bin";
+};
 
 const SOURCE_HE: Record<string, string> = { adi_mobile: "עדי מובייל", alpha_drive: "אלפא דרייב" };
 
@@ -112,18 +124,55 @@ export async function loadPreview(teacherId: string, period: Period): Promise<Pr
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "מסמך";
 
+/** In order, a few at a time: hundreds of files one by one would take too long, and all at once too much memory. */
+async function inOrder<T, R>(items: T[], load: (item: T) => Promise<R>, use: (item: T, result: R) => Promise<void>) {
+  for (let i = 0; i < items.length; i += 6) {
+    const group = items.slice(i, i + 6);
+    const loaded = await Promise.all(group.map(load));
+    for (let j = 0; j < group.length; j++) await use(group[j], loaded[j]);
+  }
+}
+
+const partPath = (teacherId: string, packageId: string, i: number) => `${teacherId}/${packageId}.zip.${i}`;
+const partField = (packageId: string, i: number) => `package:${packageId}:${i}`;
+
 /**
- * Builds the zip for the period: the Excel summary, the original income
- * reports, and every counted expense document. Called only after the teacher
+ * Builds and stores the zip for the period: the Excel summary, the original income
+ * reports, and every counted expense document (the clean page, and the file as it was uploaded).
+ * Nothing is left out: a file that cannot be read stops the package. Called only after the teacher
  * approved. Everything is decrypted here, in memory, and encrypted again before storage.
  */
-export async function buildPackage(teacherId: string, period: Period): Promise<{ zip: Uint8Array; incomeDocs: number; expenseDocs: number; missing: number }> {
+export async function buildPackage(teacherId: string, period: Period, packageId: string): Promise<{ path: string; size: number; incomeDocs: number; expenseDocs: number; missing: number }> {
   const key = await getOrCreateDataKey(teacherId);
+  const store = createServiceClient().storage.from(PACKAGE_BUCKET);
+  const saved: string[] = [];
+  const zip = new ZipWriter(PART_BYTES, async (part, i) => {
+    const path = partPath(teacherId, packageId, i);
+    saved.push(path);
+    const { error } = await store.upload(path, encryptBytes(key, part, { teacherId, field: partField(packageId, i) }), { contentType: "application/octet-stream", upsert: false });
+    if (error) throw new Error("storage_failed");
+  });
+  try {
+    const counts = await fillPackage(teacherId, period, key, zip);
+    await zip.finish();
+    // The number of pieces is part of the saved path, so a missing piece is noticed.
+    return { path: `${teacherId}/${packageId}.zip.parts-${zip.parts}`, size: zip.size, ...counts };
+  } catch (e) {
+    if (saved.length) await store.remove(saved);
+    throw e;
+  }
+}
+
+async function fillPackage(teacherId: string, period: Period, key: Buffer, zip: ZipWriter) {
   const svc = createServiceClient();
   const supabase = await createClient();
   const d = await loadPeriodData(teacherId, period);
   const att = attentionOf(period, d);
-  const files: Record<string, Uint8Array> = {};
+  const open = async (bucket: string, path: string, field: string) => {
+    const { data: blob, error } = await svc.storage.from(bucket).download(path);
+    if (error || !blob) throw new Error("storage_failed");
+    return decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field });
+  };
 
   // Income: originals of every report that has counted lines in the period, and the document rows.
   const counted = d.lines.filter((l) => l.counted);
@@ -134,11 +183,9 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
     if (reportsErr || reports.length !== reportIds.length) throw new Error("reports_read_failed");
     for (const r of reports) {
       if (!r.file_path) continue;
-      const { data: blob, error } = await svc.storage.from("income-reports").download(r.file_path);
-      if (error || !blob) throw new Error("storage_failed");
-      const bytes = decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: `income_file:${r.id}` });
+      const bytes = await open("income-reports", r.file_path, `income_file:${r.id}`);
       const label = `${SOURCE_HE[r.source ?? ""] ?? "דוח"} ${r.period_start ?? ""} עד ${r.period_end ?? ""}`;
-      files[`דוחות הכנסות/${safeName(label)} (${r.id.slice(0, 6)}).pdf`] = new Uint8Array(bytes);
+      await zip.add(`דוחות הכנסות/${safeName(label)} (${r.id.slice(0, 6)}).pdf`, bytes);
     }
   }
   const incomeDocs: IncomeDocRow[] = counted.map((l) => ({
@@ -157,18 +204,19 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
   const dec = (id: string, field: string, v: string | null) => (v ? decryptWithKey(key, v, { teacherId, field: `expense_${field}:${id}` }) : null);
   const countedPages = d.pages.filter((p) => p.counted).sort((a, b) => (a.doc_date ?? a.month).localeCompare(b.doc_date ?? b.month));
   const used = new Set<string>();
-  for (const p of countedPages) {
-    const { data: blob, error } = await svc.storage.from(EXPENSE_BUCKET).download(p.image_path);
-    if (error || !blob) throw new Error("storage_failed");
-    const jpeg = decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: `expense_page:${p.id}` });
+  const firstName = new Map<string, string>(); // upload -> the name of its first page, so the two folders read alike
+  const uploadOf: string[] = []; // same order as expenseDocs
+  await inOrder(countedPages, (p) => open(EXPENSE_BUCKET, p.image_path, `expense_page:${p.id}`), async (p, jpeg) => {
     const total = toAgorot(p.total_amount);
     const vat = toAgorot(p.vat_amount);
     const cat = (p.category ?? "other") as Category;
     let name = `${p.month.slice(0, 7)}/${p.doc_date ?? p.month}_${CATEGORY_HE[cat]}_${(total / 100).toFixed(2)}`;
     for (let n = 1; used.has(name); n++) name = `${name.replace(/_\d+$/, "")}_${n + 1}`;
     used.add(name);
+    if (!firstName.has(p.upload_id)) firstName.set(p.upload_id, name);
+    uploadOf.push(p.upload_id);
     const file = `${name}.jpg`;
-    files[`מסמכי הוצאות/${file}`] = new Uint8Array(jpeg);
+    await zip.add(`מסמכי הוצאות/${file}`, jpeg);
     expenseDocs.push({
       date: p.doc_date,
       month: p.month,
@@ -180,35 +228,58 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
       vat,
       total,
       file: `מסמכי הוצאות/${file}`,
+      original: "",
     });
+  });
+
+  // The originals, unchanged. One file can hold several documents (a PDF of receipts), and then it appears once.
+  const originals = new Map<string, string>();
+
+  const uploadIds = [...firstName.keys()];
+  const uploads: { id: string; file_path: string; file_kind: string }[] = [];
+  for (let i = 0; i < uploadIds.length; i += 100) {
+    const { data, error } = await supabase.from("expense_uploads").select("id, file_path, file_kind").in("id", uploadIds.slice(i, i + 100));
+    if (error) throw new Error("uploads_read_failed");
+    uploads.push(...data);
   }
+  if (uploads.length !== uploadIds.length) throw new Error("uploads_read_failed");
+  const byId = new Map(uploads.map((u) => [u.id, u]));
+  await inOrder([...firstName], ([uploadId]) => open(EXPENSE_BUCKET, byId.get(uploadId)!.file_path, `expense_file:${uploadId}`), async ([uploadId, name], bytes) => {
+    const file = `מסמכי הוצאות - מקור/${name}.${originalExtension(bytes, byId.get(uploadId)!.file_kind)}`;
+    await zip.add(file, bytes);
+    originals.set(uploadId, file);
+  });
+  expenseDocs.forEach((doc, i) => { doc.original = originals.get(uploadOf[i])!; });
 
   const summary = summarize(period.months, d.lines, d.pages);
   const workbook = await buildWorkbook({ period, summary, incomeDocs, expenseDocs, teacherName: d.profile.full_name, alphaVatFromTotal: d.alphaVatConfirmed && counted.some((l) => l.source === "alpha_drive") });
-  files[`סיכום ${periodLabel(period)}.xlsx`] = new Uint8Array(workbook);
-
-  const zip = zipSync(files, { level: 1 });
+  await zip.add(`סיכום ${periodLabel(period).replace(/\//g, "-")}.xlsx`, workbook);
   logEvent({ event: "accountant.package", status: "built", step: String(period.months.length) });
-  return { zip, incomeDocs: incomeDocs.length, expenseDocs: expenseDocs.length, missing: att.expensesWaiting + att.expensesUnreadable + att.expensesPossibleDuplicate };
+  return { incomeDocs: incomeDocs.length, expenseDocs: expenseDocs.length, missing: att.expensesWaiting + att.expensesUnreadable + att.expensesPossibleDuplicate };
 }
 
 export function packageFileName(period: Period) {
   return `חבילה לרואה חשבון ${monthLabel(period.months[0])}${period.months.length > 1 ? ` עד ${monthLabel(period.months[period.months.length - 1])}` : ""}.zip`.replace(/\//g, "-");
 }
 
-export async function storePackage(teacherId: string, packageId: string, zip: Uint8Array): Promise<string> {
-  const key = await getOrCreateDataKey(teacherId);
-  const path = `${teacherId}/${packageId}.zip.enc`;
-  const { error } = await createServiceClient()
-    .storage.from(PACKAGE_BUCKET)
-    .upload(path, encryptBytes(key, zip, { teacherId, field: `package:${packageId}` }), { contentType: "application/octet-stream", upsert: false });
-  if (error) throw new Error("storage_failed");
-  return path;
+/** The stored objects of a package. Packages from before 26.12.2026 are one object. */
+function storedParts(teacherId: string, packageId: string, path: string): { path: string; field: string }[] {
+  const n = Number(/\.zip\.parts-(\d+)$/.exec(path)?.[1] ?? 0);
+  if (!n) return [{ path, field: `package:${packageId}` }];
+  return Array.from({ length: n }, (_, i) => ({ path: partPath(teacherId, packageId, i), field: partField(packageId, i) }));
 }
 
-export async function readPackage(teacherId: string, packageId: string, path: string): Promise<Buffer> {
+export async function removePackage(teacherId: string, packageId: string, path: string) {
+  await createServiceClient().storage.from(PACKAGE_BUCKET).remove(storedParts(teacherId, packageId, path).map((p) => p.path));
+}
+
+/** Piece by piece, so a large package does not have to fit in memory. */
+export async function* readPackage(teacherId: string, packageId: string, path: string): AsyncGenerator<Buffer> {
   const key = await getOrCreateDataKey(teacherId);
-  const { data: blob, error } = await createServiceClient().storage.from(PACKAGE_BUCKET).download(path);
-  if (error || !blob) throw new Error("storage_failed");
-  return decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: `package:${packageId}` });
+  const store = createServiceClient().storage.from(PACKAGE_BUCKET);
+  for (const p of storedParts(teacherId, packageId, path)) {
+    const { data: blob, error } = await store.download(p.path);
+    if (error || !blob) throw new Error("storage_failed");
+    yield decryptBytes(key, new Uint8Array(await blob.arrayBuffer()), { teacherId, field: p.field });
+  }
 }

@@ -17,10 +17,10 @@ Becoming admin: set the role by hand in the database (`user_roles.role = 'admin'
 Only an HMAC of the code is stored (`SUPPORT_CODE_KEY`, falls back to `ENCRYPTION_MASTER_KEY`). Five wrong codes in ten minutes lock the admin out for a while.
 
 ## Not built (by design, for now)
-- Edit permission for support. The teacher-approved edit option from the spec needs its own design; today support is read-only only.
+- Edit permission for support. Decided on 2026-12-26, to be built after the pilot: support proposes a change, and the teacher approves each one. Until then support is read-only.
 - No "sign in as the teacher".
 - Admin pages never select student names, ids, accountant details, file paths or files. `tests/unit/support.test.ts` fails if the admin source mentions them.
-- Admin account settings (stop an account, change plan, global parameters) are not part of this PR.
+
 
 ## How leaks are checked
 - Unit test scans `src/app/admin` for forbidden columns and storage access.

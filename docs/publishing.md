@@ -15,7 +15,7 @@ Security: tokens are encrypted with the teacher's own key (`social_access` / `so
 **Meta version:** `GRAPH_VERSION` in `platforms.ts` (v26.0). Meta retires each version after about two years, so it needs checking once a year.
 
 ## What each network needs (Hen, or each teacher's school owner, once)
-- **Meta (Facebook + Instagram):** a Meta developer app with Facebook Login; permissions `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Instagram must be a professional account linked to a Facebook Page. For other teachers to connect, the app needs App Review and Business Verification. Redirect: `APP_URL/connect/meta/callback`.
+- **Meta (Facebook + Instagram):** a Meta developer app with Facebook Login; permissions `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`, `business_management`. Instagram must be a professional account linked to a Facebook Page. For other teachers to connect, the app needs App Review and Business Verification. Redirect: `APP_URL/connect/meta/callback`.
 - **Google (YouTube):** a Google Cloud project, YouTube Data API v3, OAuth client; scopes `youtube.upload`, `youtube.readonly`. Until the project passes YouTube's compliance audit, uploaded videos are forced to private, and the default quota allows about 100 uploads a day. Redirect: `APP_URL/connect/google/callback`.
 - **TikTok:** a TikTok for Developers app with Login Kit and Content Posting API (Direct Post). Until the app passes TikTok's audit, TikTok allows private posts only, so our posts fail with a clear message and are not sent. Redirect: `APP_URL/connect/tiktok/callback`.
 

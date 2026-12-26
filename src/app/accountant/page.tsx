@@ -7,16 +7,18 @@ import { monthsWithData } from "@/lib/accountant/data-months";
 import { israelToday, lastCompletedPeriod, monthLabel, periodContaining, periodLabel } from "@/lib/accountant/period";
 import { qty } from "@/lib/he";
 import { mailConfigured } from "@/lib/accountant/send";
-import { MAX_EMAIL_BYTES, attentionCount, loadPreview } from "@/lib/accountant/service";
+import { MAX_EMAIL_BYTES, MAX_MAILED_BYTES, attentionCount, loadPreview } from "@/lib/accountant/service";
 import { fmtMoney, signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
 import { approvePackage, sendPackage } from "./actions";
 
+export const maxDuration = 300; // a package reads every document of the period, twice: clean and original
+
 const ERRORS: Record<string, string> = {
   no_accountant: "לא שמור מייל של רואה החשבון. אפשר להוסיף בעריכת הפרופיל.",
   not_configured: "שליחת מייל עוד לא הופעלה. אפשר להוריד את החבילה ולשלוח בעצמך.",
-  too_large: "החבילה גדולה מדי למייל. אפשר להוריד אותה ולשלוח בעצמך, או להפיק חבילה לתקופה קצרה יותר.",
+  too_large: "החבילה גדולה מדי למייל. אפשר להוריד אותה ולשלוח בעצמך, למשל בוואטסאפ.",
   in_progress: "החבילה כבר בדרך לרואה החשבון. אפשר לרענן את הדף בעוד רגע, ואין צורך לשלוח שוב.",
   sent_not_saved: "החבילה נשלחה לרואה החשבון, אבל הסימון לא נשמר כאן. אין צורך לשלוח שוב.",
   build_failed: "לא הצלחנו להכין את החבילה, ולכן לא נשמר כלום. אפשר לנסות שוב.",
@@ -84,7 +86,7 @@ export default async function AccountantPage({
     <main>
       <TestBanner />
       <h1>חבילה לרואה החשבון</h1>
-      <p className="muted">הכנסות והוצאות של התקופה, גיליון אקסל מסכם ותיקייה עם המסמכים. שום דבר לא נשלח בלי אישור שלך.</p>
+      <p className="muted">הכנסות והוצאות של התקופה, גיליון אקסל מסכם ותיקיות עם המסמכים, גם נקיים לקריאה וגם המקור. שום דבר לא נשלח בלי אישור שלך.</p>
 
       <nav className="card" aria-label="תקופה">
         {recent.map(periodRow)}
@@ -98,6 +100,7 @@ export default async function AccountantPage({
 
       <h2>{periodLabel(chosen)}</h2>
       {sp.approved && <p className="ok" role="status">החבילה הוכנה. אפשר להוריד ולבדוק, ואז לשלוח.</p>}
+
       {sp.sent && <p className="ok" role="status">החבילה נשלחה לרואה החשבון.</p>}
       {sp.error && <p className="error" role="alert">{ERRORS[sp.error] ?? "משהו השתבש."}</p>}
       {inProgress && <p className="notice">התקופה עוד לא הסתיימה, והסכומים יעודכנו עד סופה.</p>}
@@ -153,8 +156,9 @@ export default async function AccountantPage({
                 <input type="hidden" name="id" value={latest.id} />
                 <p>לשלוח את החבילה ל{secrets.accountant_name ? `${secrets.accountant_name}, ` : ""}{secrets.accountant_email}?</p>
                 {!mailConfigured() && <p className="notice">שליחת מייל עוד לא הופעלה. אפשר להוריד ולשלוח בעצמך.</p>}
-                {latest.file_size > MAX_EMAIL_BYTES && <p className="warn">החבילה גדולה מדי למייל. כדאי להוריד ולשלוח בעצמך.</p>}
-                <SubmitButton pendingText="שולח..." disabled={!mailConfigured() || latest.file_size > MAX_EMAIL_BYTES}>כן, לשלוח לרואה החשבון</SubmitButton>
+                {latest.file_size > MAX_MAILED_BYTES ? <p className="warn">החבילה גדולה מדי למייל. כדאי להוריד ולשלוח בעצמך, למשל בוואטסאפ.</p>
+                  : latest.file_size > MAX_EMAIL_BYTES && <p className="notice">החבילה גדולה, ולכן היא תישלח בכמה מיילים. כל המסמכים ייכנסו.</p>}
+                <SubmitButton pendingText="שולח..." disabled={!mailConfigured() || latest.file_size > MAX_MAILED_BYTES}>כן, לשלוח לרואה החשבון</SubmitButton>
               </form>
             ) : (
               <p className="warn">לא שמור מייל של רואה החשבון. אפשר להוסיף ב<Link href="/profile">עריכת הפרופיל</Link>.</p>

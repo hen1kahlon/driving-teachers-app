@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { periodContaining, periodFromRange, periodLabel } from "@/lib/accountant/period";
-import { MAX_EMAIL_BYTES, buildPackage, packageFileName, readPackage, storePackage } from "@/lib/accountant/service";
+import { MAX_EMAIL_BYTES, MAX_MAILED_BYTES, buildPackage, packageFileName, readPackage, removePackage } from "@/lib/accountant/service";
 import { sendPackageEmail } from "@/lib/accountant/send";
 import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -35,29 +35,25 @@ export async function approvePackage(formData: FormData) {
   const { supabase, id } = await teacher();
   const period = await resolvePeriod(supabase, id, String(formData.get("start") ?? ""));
   const packageId = randomUUID();
-  const ready = await (async () => {
-    const built = await buildPackage(id, period);
-    return { built, path: await storePackage(id, packageId, built.zip) };
-  })().catch((e) => {
+  const built = await buildPackage(id, period, packageId).catch((e) => {
     logEvent({ event: "accountant.package", status: "failed", code: e instanceof Error ? e.message.slice(0, 40) : "unknown" });
     return null;
   });
-  if (!ready) redirect(`/accountant?start=${period.start}&error=build_failed`);
-  const { built, path } = ready;
+  if (!built) redirect(`/accountant?start=${period.start}&error=build_failed`);
   const svc = createServiceClient();
   const { error } = await svc.from("accountant_packages").insert({
     id: packageId,
     teacher_id: id,
     period_start: period.start,
     period_end: period.end,
-    file_path: path,
-    file_size: built.zip.length,
+    file_path: built.path,
+    file_size: built.size,
     income_docs: built.incomeDocs,
     expense_docs: built.expenseDocs,
     missing_docs: built.missing,
   });
   if (error) {
-    await svc.storage.from("accountant-packages").remove([path]);
+    await removePackage(id, packageId, built.path);
     logEvent({ event: "accountant.package", status: "db_failed", code: error.code });
     redirect(`/accountant?start=${period.start}&error=build_failed`);
   }
@@ -77,7 +73,7 @@ export async function sendPackage(formData: FormData) {
   const packageId = String(formData.get("id") ?? "");
   const { data: pkg, error: pkgErr } = await supabase
     .from("accountant_packages")
-    .select("id, period_start, period_end, status, file_path")
+    .select("id, period_start, period_end, status, file_path, file_size")
     .eq("id", packageId)
     .maybeSingle();
   if (pkgErr) redirect("/accountant?error=provider_error");
@@ -91,14 +87,16 @@ export async function sendPackage(formData: FormData) {
   if (!to || !profile) redirect(`/accountant?start=${pkg.period_start}&error=no_accountant`);
 
   const period = periodFromRange(pkg.period_start, pkg.period_end);
-  const zip = await readPackage(id, pkg.id, pkg.file_path);
+  if (pkg.file_size > MAX_MAILED_BYTES) redirect(`/accountant?start=${pkg.period_start}&error=too_large`);
+  const pieces: Buffer[] = [];
+  for await (const piece of readPackage(id, pkg.id, pkg.file_path)) pieces.push(piece);
   const result = await sendPackageEmail({
     packageId: pkg.id,
     to,
     teacherName: profile.full_name,
     periodText: periodLabel(period),
     fileName: packageFileName(period),
-    zip: new Uint8Array(zip),
+    zip: Buffer.concat(pieces),
     maxBytes: MAX_EMAIL_BYTES,
   });
 

@@ -10,10 +10,16 @@
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.mts",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "ocr:benchmark": "tsx scripts/ocr-benchmark.ts"
+    "ocr:benchmark": "tsx scripts/ocr-benchmark.ts",
+    "worker": "tsx --env-file=.env.worker worker/edit-worker.ts",
+    "setup:keys": "tsx scripts/setup-keys.ts",
+    "worker:check": "tsx --env-file=.env.worker worker/check.ts",
+    "edit:file": "tsx --env-file=.env.worker worker/edit-file.ts",
+    "transcribe:compare": "tsx --env-file=.env.worker worker/compare-transcribe.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@aws-sdk/client-kms": "^3.1197.0",
     "@napi-rs/canvas": "^1.2.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",

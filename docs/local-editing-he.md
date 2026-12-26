@@ -1,18 +1,20 @@
-# עריכת סרטון על המחשב שלך (Windows), בלי אפליקציה ובלי שרת
+# עריכת סרטון אחד על המחשב (Windows), בלי האפליקציה
 
-הכלי לוקח סרטון אחד, מתמלל, חותך שתיקות, מוסיף כתוביות, המחשות (תמרורים) וכרטיס סיום, ושומר קובץ חדש ליד המקור.
+הכלי לוקח קובץ וידאו אחד, מתמלל, חותך שתיקות, מוסיף כתוביות, המחשות (תמרורים) וכרטיס סיום, ושומר קובץ חדש ליד המקור.
+
+כדי לערוך סרטונים שהועלו לאפליקציה, משתמשים ב-`worker\start.cmd` (ראו `setup-guide-he.md`, חלק 4).
 
 ## הכנה, פעם אחת
-1. פותחים PowerShell (חיפוש "PowerShell" בתפריט התחל) ומתקינים: 
-   `winget install OpenJS.NodeJS.LTS` ואז `winget install Gyan.FFmpeg` ואז `winget install Git.Git`. סוגרים ופותחים PowerShell מחדש.
-2. מורידים את הגופן Heebo מ-fonts.google.com/specimen/Heebo ושמים את הקבצים בתיקייה `worker\fonts` בתוך תיקיית הפרויקט.
-3. חשבון OpenAI: platform.openai.com, טוענים 5 דולר ובהגדרות מגדירים תקרת הוצאה חודשית, ויוצרים מפתח.
-4. במפתח אל תשתף אותו עם אף אחד, גם לא איתי. מכניסים אותו בעצמך בפקודה: `$env:OPENAI_API_KEY="המפתח"`.
+1. ב-PowerShell מתקינים: `winget install OpenJS.NodeJS.LTS`, אחריו `winget install Gyan.FFmpeg`, ואחריו `winget install Git.Git`. סוגרים ופותחים מחדש.
+2. מפתח התמלול וקובץ `.env.worker`: לפי `setup-guide-he.md`, חלק 4. כאן לא צריך את המפתח של Supabase.
 
 ## כל פעם שרוצים לערוך
+מתוך תיקיית הפרויקט:
+
+```powershell
+npm run edit:file -- "C:\path\video.mp4" --name "מורה לדוגמה" --city "אשקלון" --phone "050-1234567"
 ```
-cd תיקיית-הפרויקט
-npx tsx worker/edit-file.ts "C:\Users\...\הסרטון.mp4" --name "חן" --city "אשקלון" --phone "050-1234567"
-```
-אפשרויות: `--style clean` או `colorful` או `minimal`, ו-`--no-visuals` בלי המחשות.
-התוצאה: `הסרטון.edited.mp4` באותה תיקייה. עלות תמלול: חצי סנט עד שניים לדקה.
+
+אפשרויות: `--style clean` או `colorful` או `minimal`, ו-`--no-visuals` בלי המחשות. עם `--transcript קובץ` משתמשים בתמלול שכבר נשמר ולא משלמים שוב.
+
+התוצאה: קובץ עם הסיומת `.edited.mp4` באותה תיקייה.
