@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
+import { qty } from "@/lib/he";
 import { minutesLeft, postsLeft } from "@/lib/plans/rules";
 import { planState } from "@/lib/plans/usage";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -35,7 +36,7 @@ export default async function PlanPage() {
             <h2>השימוש החודש</h2>
             <Bar label="עריכת סרטונים" used={state.used.editSeconds / 60} total={state.limits.editMinutes} unit="דקות" />
             <Bar label="פרסומים מתוזמנים" used={state.used.posts} total={state.limits.posts} unit="פרסומים" />
-            <p className="muted">נשארו {minutesLeft(state.limits, state.used)} דקות עריכה ו-{postsLeft(state.limits, state.used)} פרסומים. המכסה מתחדשת בתחילת כל חודש.</p>
+            <p className="muted">נשאר לך: {qty(minutesLeft(state.limits, state.used), "דקת עריכה אחת", "דקות עריכה")}, {qty(postsLeft(state.limits, state.used), "פרסום אחד", "פרסומים")}. המכסה מתחדשת בתחילת כל חודש.</p>
           </div>
         </>
       )}

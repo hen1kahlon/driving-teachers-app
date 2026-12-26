@@ -55,7 +55,7 @@ describe("summarize", () => {
         { month: "2026-12-01", category: "parts", total_amount: "10.00", vat_amount: "1.53", counted: false },
       ],
     );
-    expect(s.months[0].income).toEqual({ total: 11830, vat: 1800, beforeVat: 10030, count: 3 });
+    expect(s.months[0].income).toEqual({ total: 11830, vat: 1800, beforeVat: 10030, count: 3, vatUnknown: { count: 0, total: 0 } });
     expect(s.months[1].income.total).toBe(-5900);
     expect(s.income.total).toBe(5930);
     expect(s.income.count).toBe(4);

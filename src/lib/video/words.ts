@@ -31,7 +31,8 @@ export function remapWords(words: Word[], segs: Segment[]): Word[] {
   let offset = 0;
   for (const seg of segs) {
     for (const x of words) {
-      if (x.s >= seg.from - 1e-6 && x.e <= seg.to + 1e-6) out.push({ w: x.w, s: x.s - seg.from + offset, e: x.e - seg.from + offset });
+      // The transcription may end the last word a moment after the video itself: it is shortened, not lost.
+      if (x.s >= seg.from - 1e-6 && x.s < seg.to) out.push({ w: x.w, s: x.s - seg.from + offset, e: Math.min(x.e, seg.to) - seg.from + offset });
     }
     offset += seg.to - seg.from;
   }

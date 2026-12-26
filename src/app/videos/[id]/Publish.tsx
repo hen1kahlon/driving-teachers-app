@@ -11,7 +11,7 @@ async function post(path: string, body: unknown): Promise<string | null> {
   const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (res.ok) return null;
   const j = (await res.json().catch(() => null)) as { error?: string } | null;
-  return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחתי לתזמן. בדוק שבחרת רשת ושעה עתידית.";
+  return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחנו לתזמן. כדאי לבדוק שנבחרה רשת ושהשעה עתידית.";
 }
 
 export function Publish({ videoId, accounts, hasUnknown = false }: { videoId: string; accounts: Account[]; hasUnknown?: boolean }) {
@@ -38,7 +38,7 @@ export function Publish({ videoId, accounts, hasUnknown = false }: { videoId: st
   return (
     <div className="card">
       <h3>פרסום</h3>
-      {hasUnknown && <p className="warn" role="alert">יש לסרטון הזה פוסט שלא ידוע אם עלה. בדוק אותו קודם ברשת וסמן מה ראית, כדי שלא יתפרסם פעמיים.</p>}
+      {hasUnknown && <p className="warn" role="alert">יש לסרטון הזה פוסט שלא ידוע אם עלה. כדאי לבדוק אותו קודם ברשת ולסמן מה ראית, כדי שלא יתפרסם פעמיים.</p>}
       {accounts.map((a) => (
         <label key={a.id} style={{ display: "block" }}>
           <input type="checkbox" checked={picked.includes(a.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /> {PLATFORM_HE[a.platform]} · {a.display_name}
@@ -55,8 +55,12 @@ export function Publish({ videoId, accounts, hasUnknown = false }: { videoId: st
 
 export function CancelPost({ id }: { id: string }) {
   const router = useRouter();
+  const [failed, setFailed] = useState(false);
   return (
-    <button className="btn secondary" onClick={async () => { await post("/videos/unschedule", { id }); router.refresh(); }}>ביטול</button>
+    <>
+      <button className="btn secondary" onClick={async () => { setFailed((await post("/videos/unschedule", { id }).catch(() => "network")) !== null); router.refresh(); }}>ביטול</button>
+      {failed && <p className="error" role="alert">הביטול לא הצליח. אולי הפרסום כבר התחיל. כדאי לבדוק את המצב כאן שוב.</p>}
+    </>
   );
 }
 
@@ -65,20 +69,22 @@ export function ResolvePost({ id }: { id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [ref, setRef] = useState("");
+  const [failed, setFailed] = useState(false);
   async function send(outcome: "published" | "not_published") {
     setBusy(true);
-    await post("/videos/resolve", { id, outcome, ref });
+    setFailed((await post("/videos/resolve", { id, outcome, ref }).catch(() => "network")) !== null);
     setBusy(false);
     router.refresh();
   }
   return (
     <div>
-      <p className="warn">הפרסום נתקע ולא ידוע אם הפוסט עלה. בדוק ברשת עצמה, ואז סמן מה ראית. לא נפרסם אותו שוב לבד, כדי שלא יהיה כפול.</p>
+      <p className="warn">הפרסום נתקע ולא ידוע אם הפוסט עלה. צריך לבדוק ברשת עצמה, ואז לסמן מה ראית. לא נפרסם אותו שוב לבד, כדי שלא יהיה כפול.</p>
       <input placeholder="קישור לפוסט (לא חובה, אם הוא עלה)" value={ref} maxLength={300} onChange={(e) => setRef(e.target.value)} />
       <div className="row">
         <button className="btn secondary" disabled={busy} onClick={() => send("published")}>הפוסט עלה</button>
         <button className="btn secondary" disabled={busy} onClick={() => send("not_published")}>הפוסט לא עלה</button>
       </div>
+      {failed && <p className="error" role="alert">הסימון לא נשמר. אפשר לנסות שוב.</p>}
     </div>
   );
 }

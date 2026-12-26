@@ -13,7 +13,7 @@ export function CodeForm() {
         <p style={{ fontSize: "2rem", letterSpacing: "0.2em", direction: "ltr", textAlign: "center" }}>
           <strong>{state.code}</strong>
         </p>
-        <p className="muted">מוסרים אותו לחן בטלפון או בהודעה. הוא מוצג רק עכשיו, תקף 30 דקות ולשימוש אחד.</p>
+        <p className="muted">מוסרים אותו לתמיכה בטלפון או בהודעה. הוא מוצג רק עכשיו, תקף 30 דקות ולשימוש אחד.</p>
         <a className="btn secondary" href="/support">סיום</a>
       </div>
     );
@@ -29,7 +29,7 @@ export function CodeForm() {
         ))}
       </fieldset>
       <label>
-    משך הגישה אחרי שהקוד הוזן{" "}
+        משך הגישה אחרי שהקוד הוזן{" "}
         <select name="minutes" defaultValue="30">
           {DURATIONS.map((d) => (
             <option key={d} value={d}>{d} דקות</option>

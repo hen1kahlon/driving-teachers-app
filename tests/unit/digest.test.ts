@@ -13,6 +13,9 @@ const base: DigestInput = {
   packageState: "done",
   packagePeriodText: "ינואר עד פברואר 2027",
   packagePeriodStart: "2027-01-01",
+  packagePeriodEnd: "2027-02-28",
+  packagePeriodHasData: true,
+  joinedOn: "2026-12-01",
   videosGoingSoon: 0,
 };
 const keys = (i: Partial<DigestInput>) => computeDigest({ ...base, ...i }).map((x) => x.key);
@@ -26,6 +29,19 @@ describe("digest", () => {
   it("flags the package for the last period, until sent", () => {
     expect(keys({ packageState: "missing" })).toEqual(["package_missing"]);
     expect(keys({ packageState: "unsent" })).toEqual(["package_unsent"]);
+  });
+
+  it("does not ask for a package of a period that ended before the teacher joined, unless there is something in it", () => {
+    const before = { packageState: "missing", joinedOn: "2027-03-05" } as const;
+    expect(keys({ ...before, packagePeriodHasData: false })).toEqual([]);
+    expect(keys({ ...before, packagePeriodHasData: true })).toEqual(["package_missing"]);
+    expect(keys({ ...before, joinedOn: "2027-02-28", packagePeriodHasData: false })).toEqual(["package_missing"]);
+    expect(keys({ ...before, joinedOn: null, packagePeriodHasData: false })).toEqual(["package_missing"]);
+  });
+
+  it("speaks about one thing in the singular", () => {
+    const one = computeDigest({ ...base, expensesUnreadable: 1, expensesPossibleDuplicate: 1, incomeReportsToReview: 1, expensesWaiting: 1 });
+    for (const x of one) expect(x.text).not.toMatch(/^1 /);
   });
 
   it("lists what waits for the teacher before the heads-up items", () => {

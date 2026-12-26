@@ -2,7 +2,7 @@ import "server-only";
 import { logEvent } from "@/lib/log";
 import { createServiceClient } from "@/lib/supabase/server";
 import { redirectUri } from "./oauth";
-import type { Platform, Provider } from "./platforms";
+import { GRAPH_VERSION, type Platform, type Provider } from "./platforms";
 import { sealToken } from "./tokens";
 
 type Found = { platform: Platform; externalId: string; name: string; access: string; refresh?: string | null; expiresInSec?: number | null };
@@ -20,9 +20,9 @@ const form = async (url: string, body: Record<string, string>) => {
 
 async function discoverMeta(code: string): Promise<Found[]> {
   const id = process.env.META_APP_ID!, secret = process.env.META_APP_SECRET!;
-  const short = await get(`https://graph.facebook.com/v21.0/oauth/access_token?${new URLSearchParams({ client_id: id, client_secret: secret, redirect_uri: redirectUri("meta"), code })}`);
-  const long = await get(`https://graph.facebook.com/v21.0/oauth/access_token?${new URLSearchParams({ grant_type: "fb_exchange_token", client_id: id, client_secret: secret, fb_exchange_token: short.access_token })}`);
-  const pages = await get(`https://graph.facebook.com/v21.0/me/accounts?${new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: long.access_token })}`);
+  const short = await get(`https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token?${new URLSearchParams({ client_id: id, client_secret: secret, redirect_uri: redirectUri("meta"), code })}`);
+  const long = await get(`https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token?${new URLSearchParams({ grant_type: "fb_exchange_token", client_id: id, client_secret: secret, fb_exchange_token: short.access_token })}`);
+  const pages = await get(`https://graph.facebook.com/${GRAPH_VERSION}/me/accounts?${new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: long.access_token })}`);
   const out: Found[] = [];
   for (const p of (pages.data ?? []) as { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[]) {
     // A page token taken from a long-lived user token does not expire.

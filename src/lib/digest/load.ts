@@ -15,7 +15,7 @@ export async function loadDigest(teacherId: string, reportPeriodMonths: number):
   const since = addMonths(`${today.slice(0, 7)}-01`, -3);
   const due = lastCompletedPeriod(today, reportPeriodMonths);
 
-  const [counted, open, { count: reviewCount }, income, { count: reports }, { data: pkgs }, videos, tax] = await Promise.all([
+  const [counted, open, review, income, reports, pkgs, videos, tax, duePages, dueLines, profile] = await Promise.all([
     selectAll<{ month: string; category: string | null }>(() => supabase.from("expense_pages").select("id, month, category", { count: "exact" }).eq("counted", true).gte("month", since)),
     selectAll<{ status: string }>(() => supabase.from("expense_pages").select("id, status", { count: "exact" }).in("status", ["pending", "processing", "unreadable", "possible_duplicate"])),
     supabase.from("income_reports").select("id", { count: "exact", head: true }).eq("status", "needs_review").is("reviewed_at", null),
@@ -24,7 +24,12 @@ export async function loadDigest(teacherId: string, reportPeriodMonths: number):
     supabase.from("accountant_packages").select("status").eq("period_start", due.start).eq("period_end", due.end),
     supabase.from("videos").select("status, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at, video_posts(status)").in("status", ["transcript_ready", "ready", "approved", "failed"]).limit(1000),
     loadDeadlines(teacherId),
+    supabase.from("expense_pages").select("id", { count: "exact", head: true }).in("month", due.months),
+    supabase.from("income_lines").select("id", { count: "exact", head: true }).gte("doc_date", due.start).lte("doc_date", due.end),
+    supabase.from("teacher_profiles").select("created_at").eq("user_id", teacherId).maybeSingle(),
   ]);
+  // "Everything is in order" may be said only after everything was really read.
+  if ([review, reports, pkgs, duePages, dueLines, profile].some((r) => r.error)) throw new Error("digest_read_failed");
 
   // The rest of the page does not depend on this, so it still opens.
   if (videos.error) logEvent({ event: "digest.videos_failed", code: videos.error.code ?? "unknown" });
@@ -36,12 +41,15 @@ export async function loadDigest(teacherId: string, reportPeriodMonths: number):
     expensesWaiting: n(["pending", "processing"]),
     expensesUnreadable: n(["unreadable"]),
     expensesPossibleDuplicate: n(["possible_duplicate"]),
-    incomeReportsToReview: reviewCount ?? 0,
+    incomeReportsToReview: review.count ?? 0,
     incomeMonths: [...new Set(income.map((l) => `${l.doc_date.slice(0, 7)}-01`))],
-    hasEverUploadedIncome: (reports ?? 0) > 0,
-    packageState: !pkgs?.length ? "missing" : pkgs.some((p) => p.status === "sent") ? "done" : "unsent",
+    hasEverUploadedIncome: (reports.count ?? 0) > 0,
+    packageState: !pkgs.data?.length ? "missing" : pkgs.data.some((p) => p.status === "sent") ? "done" : "unsent",
     packagePeriodText: periodLabel(due),
     packagePeriodStart: due.start,
+    packagePeriodEnd: due.end,
+    packagePeriodHasData: (duePages.count ?? 0) + (dueLines.count ?? 0) > 0,
+    joinedOn: profile.data ? israelToday(new Date(profile.data.created_at)) : null,
     videosGoingSoon: (videos.data ?? []).filter((v) => goesSoon(v, v.video_posts)).length,
   });
   const reminders: DigestItem[] = tax

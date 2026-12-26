@@ -1,5 +1,6 @@
 "use server";
 
+import { israelToday } from "@/lib/accountant/period";
 import { runSupportMails } from "@/lib/support/mail";
 import { redirect } from "next/navigation";
 import { normalizeCode } from "@/lib/support/grant";
@@ -15,16 +16,18 @@ export async function redeemSupportCode(formData: FormData) {
   const svc = createServiceClient();
 
   const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const { count } = await svc
+  const { count, error: countErr } = await svc
     .from("audit_log")
     .select("id", { count: "exact", head: true })
     .eq("actor_id", adminId)
     .eq("action", "support.redeem.failed")
     .gte("created_at", since);
+  if (countErr) redirect("/admin?error=failed"); // the limit on guesses could not be checked
   if ((count ?? 0) >= MAX_FAILED) redirect("/admin?error=locked");
 
   const code = normalizeCode(String(formData.get("code") ?? ""));
-  const { data } = code ? await svc.rpc("redeem_support_grant", { p_hash: hashWithServerKey(code), p_admin: adminId }) : { data: null };
+  const { data, error } = code ? await svc.rpc("redeem_support_grant", { p_hash: hashWithServerKey(code), p_admin: adminId }) : { data: null, error: null };
+  if (error) redirect("/admin?error=failed"); // our fault, not a wrong code
   const grant = Array.isArray(data) ? data[0] : null;
   if (!grant) {
     await audit("support.redeem.failed", null, adminId, {});
@@ -42,7 +45,7 @@ export async function endSupportSession(formData: FormData) {
   if (!adminId) redirect("/admin");
   const id = String(formData.get("id") ?? "");
   const svc = createServiceClient();
-  const { data } = await svc
+  const { data, error } = await svc
     .from("support_grants")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", id)
@@ -50,6 +53,7 @@ export async function endSupportSession(formData: FormData) {
     .is("revoked_at", null)
     .select("teacher_id")
     .maybeSingle();
+  if (error) redirect("/admin?error=failed");
   if (data) await audit("support.revoked", data.teacher_id, adminId, { grant_id: id, reason: "admin" });
   redirect("/admin?ended=1");
 }
@@ -75,8 +79,9 @@ export async function setSuspended(formData: FormData) {
   const { error } = await db.rpc("admin_set_suspended", { p_user: id, p_suspended: suspended });
   if (error) redirect("/admin?error=failed");
   // Also stop new sign-ins and token refreshes at the auth layer.
-  await createServiceClient().auth.admin.updateUserById(id, { ban_duration: suspended ? "876000h" : "none" });
+  const { error: banErr } = await createServiceClient().auth.admin.updateUserById(id, { ban_duration: suspended ? "876000h" : "none" });
   revalidatePath("/admin");
+  if (banErr) redirect("/admin?error=ban");
   redirect("/admin?saved=1");
 }
 
@@ -86,7 +91,10 @@ export async function setSubscription(formData: FormData) {
   const status = String(formData.get("status") ?? "");
   const ends = String(formData.get("trial_ends") ?? "");
   if (!id || !["trial", "active", "canceled"].includes(status)) redirect("/admin?error=input");
-  const trialEnds = /^\d{4}-\d{2}-\d{2}$/.test(ends) ? new Date(`${ends}T20:59:59Z`).toISOString() : null;
+  // The end of that day in Israel: 21:59 UTC in winter, 20:59 in summer.
+  const winter = new Date(`${ends}T21:59:59Z`);
+  const trialEnds = !/^\d{4}-\d{2}-\d{2}$/.test(ends) || Number.isNaN(winter.getTime()) ? null
+    : israelToday(winter) === ends ? winter.toISOString() : new Date(`${ends}T20:59:59Z`).toISOString();
   const { error } = await db.rpc("admin_set_subscription", { p_user: id, p_status: status, p_trial_ends: trialEnds });
   if (error) redirect("/admin?error=failed");
   revalidatePath("/admin");
@@ -156,7 +164,8 @@ export async function ackFailedAlerts(formData: FormData) {
   const supabase = await createClient();
   // Only the alerts that were on the page: one that failed after it opened stays visible.
   const ids = formData.getAll("grant").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
-  await supabase.rpc("admin_ack_failed_support_notifications", { p_grants: ids });
+  const { error } = await supabase.rpc("admin_ack_failed_support_notifications", { p_grants: ids });
+  if (error) redirect("/admin?error=failed");
   revalidatePath("/admin");
   redirect("/admin?saved=1");
 }

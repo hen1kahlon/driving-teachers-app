@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { saveLeadPage } from "@/lib/leads/page-settings";
 import { allowEmails, deleteUsers, service, signUp, testEmail } from "./helpers";
 
 let t1: { client: SupabaseClient; id: string };
@@ -44,6 +45,17 @@ describe("leads", () => {
     await t2.client.from("leads").update({ status: "closed" }).eq("id", leadId);
     await t2.client.from("leads").delete().eq("id", leadId);
     expect((await service().from("leads").select("status").eq("id", leadId).single()).data?.status).toBe("contacted");
+  });
+  it("the settings are saved the first time and again after that, and only on the teacher's own page", async () => {
+    const page = async (id: string) => (await service().from("lead_pages").select("slug, enabled, retention_days").eq("teacher_id", id).maybeSingle()).data;
+    expect(await saveLeadPage(t2.client, t2.id, { enabled: true, retentionDays: 45 })).toBe(true);
+    const first = await page(t2.id);
+    expect(first).toMatchObject({ enabled: true, retention_days: 45 });
+    expect(await saveLeadPage(t2.client, t2.id, { enabled: false, retentionDays: 60 })).toBe(true);
+    expect(await page(t2.id)).toEqual({ slug: first!.slug, enabled: false, retention_days: 60 });
+    const mine = await page(t1.id);
+    expect(await saveLeadPage(t2.client, t1.id, { enabled: false, retentionDays: 7 })).toBe(false);
+    expect(await page(t1.id)).toEqual(mine);
   });
   it("a teacher cannot change the page link or create a page for someone else", async () => {
     const before = (await service().from("lead_pages").select("slug").eq("teacher_id", t1.id).single()).data!.slug;

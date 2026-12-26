@@ -26,15 +26,19 @@ export const toAgorot = (v: string | number | null | undefined): number =>
 type Money = { total: number; vat: number; beforeVat: number };
 const zero = (): Money => ({ total: 0, vat: 0, beforeVat: 0 });
 
+/** `vatUnknown`: documents that came without VAT. They are counted in full in `beforeVat`, and every screen says so. */
+export type IncomeSummary = Money & { count: number; vatUnknown: { count: number; total: number } };
+const zeroIncome = (): IncomeSummary => ({ ...zero(), count: 0, vatUnknown: { count: 0, total: 0 } });
+
 export type MonthSummary = {
   month: string;
-  income: Money & { count: number };
+  income: IncomeSummary;
   expenses: Money & { count: number; byCategory: Record<Category, Money & { count: number }> };
 };
 
 export type PeriodSummary = {
   months: MonthSummary[];
-  income: Money & { count: number };
+  income: IncomeSummary;
   expenses: Money & { count: number; byCategory: Record<Category, Money & { count: number }> };
 };
 
@@ -47,7 +51,7 @@ export function summarize(
   expenses: ExpenseInput[],
 ): PeriodSummary {
   const byMonth = new Map<string, MonthSummary>(
-    months.map((m) => [m, { month: m, income: { ...zero(), count: 0 }, expenses: { ...zero(), count: 0, byCategory: emptyCats() } }]),
+    months.map((m) => [m, { month: m, income: zeroIncome(), expenses: { ...zero(), count: 0, byCategory: emptyCats() } }]),
   );
 
   for (const l of income) {
@@ -61,6 +65,10 @@ export function summarize(
     m.income.vat += vat;
     m.income.beforeVat += before;
     m.income.count += 1;
+    if (l.vat === null) {
+      m.income.vatUnknown.count += 1;
+      m.income.vatUnknown.total += total;
+    }
   }
 
   for (const e of expenses) {
@@ -94,7 +102,10 @@ export function summarize(
   }
   return {
     months: list,
-    income: sum((m) => m.income),
+    income: {
+      ...sum((m) => m.income),
+      vatUnknown: list.reduce((a, m) => ({ count: a.count + m.income.vatUnknown.count, total: a.total + m.income.vatUnknown.total }), { count: 0, total: 0 }),
+    },
     expenses: { ...sum((m) => m.expenses), byCategory: cats },
   };
 }

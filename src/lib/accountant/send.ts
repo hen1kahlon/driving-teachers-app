@@ -1,6 +1,7 @@
 import "server-only";
+import { createHash } from "node:crypto";
 
-export type SendResult = { ok: true } | { ok: false; reason: "not_configured" | "too_large" | "provider_error" };
+export type SendResult = { ok: true } | { ok: false; reason: "not_configured" | "too_large" | "in_progress" | "provider_error" };
 
 export const mailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
 
@@ -10,6 +11,7 @@ export const mailConfigured = () => Boolean(process.env.RESEND_API_KEY && proces
  * message holds no document content: only the teacher's name and the period.
  */
 export async function sendPackageEmail(args: {
+  packageId: string;
   to: string;
   teacherName: string;
   periodText: string;
@@ -19,9 +21,11 @@ export async function sendPackageEmail(args: {
 }): Promise<SendResult> {
   if (!mailConfigured()) return { ok: false, reason: "not_configured" };
   if (args.zip.length > args.maxBytes) return { ok: false, reason: "too_large" };
+  // The same package to the same address is mailed once, even if the button was tapped twice or an answer got lost.
+  const key = `package-${args.packageId}-${createHash("sha256").update(args.to.toLowerCase()).digest("hex").slice(0, 16)}`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": key },
     body: JSON.stringify({
       from: process.env.MAIL_FROM,
       to: [args.to],
@@ -29,6 +33,8 @@ export async function sendPackageEmail(args: {
       text: `שלום,\n\nמצורפת חבילה של ${args.teacherName} לתקופה ${args.periodText}: גיליון אקסל מסכם ותיקיות עם המסמכים.\nהחבילה נשלחה באישור המורה.\n`,
       attachments: [{ filename: args.fileName, content: Buffer.from(args.zip).toString("base64") }],
     }),
-  });
-  return res.ok ? { ok: true } : { ok: false, reason: "provider_error" };
+    signal: AbortSignal.timeout(50_000),
+  }).catch(() => null);
+  if (res?.ok) return { ok: true };
+  return { ok: false, reason: res?.status === 409 ? "in_progress" : "provider_error" };
 }

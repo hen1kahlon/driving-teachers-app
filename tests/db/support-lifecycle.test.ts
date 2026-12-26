@@ -9,7 +9,9 @@ import { URL as SUPA_URL, PUBLISHABLE, SECRET, allowEmails, deleteUsers, service
  * database, never against a mock of it.
  */
 const jar = vi.hoisted(() => ({ current: new Map<string, string>() }));
+const refreshed = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: (path: string, type?: string) => void refreshed.calls.push(`${path} ${type ?? "page"}`) }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     getAll: () => [...jar.current.entries()].map(([name, value]) => ({ name, value })),
@@ -242,7 +244,9 @@ describe("ending a session", () => {
     expect(await redeem("admin1", g.code)).toBe(`/admin/support/${g.id}`);
     expect(await gate("admin1", g.id, "income")).not.toBeNull();
     as("A");
+    refreshed.calls.length = 0;
     expect(await redirectOf(() => revokeSupportGrant(form([["id", g.id]])))).toBe("/support?revoked=1");
+    expect(refreshed.calls).toContain("/ layout"); // the strip that says support is connected is on every page
     expect(await gate("admin1", g.id, "income")).toBeNull();
     expect(await gate("admin1", g.id)).toBeNull();
     const { data } = await svc.from("audit_log").select("details").eq("teacher_id", a.id).eq("action", "support.revoked");

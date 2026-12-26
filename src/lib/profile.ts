@@ -11,12 +11,14 @@ export async function loadProfilePage(
   teacherId: string,
 ): Promise<{ values: ProfileValues; schools: School[]; exists: boolean; complete: boolean }> {
   const supabase = await createClient();
-  const [{ data: profile }, { data: schools }, { data: settings }] = await Promise.all([
+  const [{ data: profile, error: e1 }, { data: schools, error: e2 }, { data: settings }] = await Promise.all([
     supabase.from("teacher_profiles").select("*").eq("user_id", teacherId).maybeSingle(),
     supabase.from("schools").select("id, name, city").order("name"),
     supabase.from("app_settings").select("value").eq("key", "default_report_period_months").maybeSingle(),
   ]);
 
+  // An empty form here would invite the teacher to type over details that exist.
+  if (e1 || e2) throw new Error("profile_read_failed");
   const defaultPeriod = typeof settings?.value === "number" ? settings.value : 2;
   if (!profile) {
     return {

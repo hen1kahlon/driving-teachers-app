@@ -8,8 +8,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   await requireAdmin();
   const supabase = await createClient();
-  const { data } = await supabase.from("app_settings").select("key, value").in("key", ["app_name", "monthly_price", "trial_days", "default_report_period_months"]);
-  const v = Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));
+  const { data, error } = await supabase.from("app_settings").select("key, value").in("key", ["app_name", "monthly_price", "trial_days", "default_report_period_months"]);
+  if (error) throw new Error("settings_read_failed"); // an empty form could be saved over the real settings
+  const v = Object.fromEntries(data.map((r) => [r.key, r.value]));
   return (
     <main>
       <TestBanner />

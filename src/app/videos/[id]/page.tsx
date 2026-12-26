@@ -3,10 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
-import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platforms";
-import { LIMIT_ERRORS } from "@/lib/plans/rules";
+import { PLATFORM_HE, POST_STATUS_HE, postErrorText, type Platform } from "@/lib/social/platforms";
 import { goesSoon, keepLines } from "@/lib/video/retention";
-import { STATUS_HE } from "@/lib/video/rules";
+import { isFileProblem, STATUS_HE, workErrorText } from "@/lib/video/rules";
 import { Approve } from "./Approve";
 import { CancelPost, Publish, ResolvePost } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
@@ -18,13 +17,16 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   if (!(await signedInTeacher())) redirect("/login");
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: v }, { data: prof }, { data: accounts }, { data: posts }] = await Promise.all([
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const [{ data: v, error: e1 }, { data: prof, error: e2 }, { data: allAccounts, error: e3 }, { data: posts, error: e4 }] = await Promise.all([
     supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
-    supabase.from("social_accounts").select("id, platform, display_name").eq("status", "active"),
+    supabase.from("social_accounts").select("id, platform, display_name, status"),
     supabase.from("video_posts").select("id, account_id, scheduled_at, status, error_code").eq("video_id", id).order("scheduled_at"),
   ]);
+  if (e1 || e2 || e3 || e4) throw new Error("video_read_failed");
   if (!v) notFound();
+  const accounts = (allAccounts ?? []).filter((a) => a.status === "active"); // old posts may belong to an account that is not connected now
   const status = v.status as keyof typeof STATUS_HE;
   const words = ((v.transcript as { w: string }[] | null) ?? []).map((x) => x.w);
 
@@ -36,8 +38,8 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       {QUEUED.includes(v.status) && <p className="notice">הסרטון שמור ומחכה בתור. העבודה עליו עוד לא התחילה, ואפשר לצאת מהדף ולחזור אחר כך.</p>}
       {WORKING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
       {keepLines(v, posts ?? []).map((line) => <p key={line} className={goesSoon(v, posts ?? []) ? "warn" : "muted"}>{line}</p>)}
-      {v.status === "failed" && <p className="warn">{v.error_code && LIMIT_ERRORS[v.error_code] ? LIMIT_ERRORS[v.error_code] : `העריכה נכשלה${v.error_code ? ` (${v.error_code})` : ""}. אפשר לנסות שוב.`}</p>}
-      {["transcript_ready", "ready", "failed"].includes(v.status) && !v.raw_deleted_at && (
+      {v.status === "failed" && <p className="warn">{workErrorText(v.error_code)}</p>}
+      {["transcript_ready", "ready", "failed"].includes(v.status) && !v.raw_deleted_at && !(v.status === "failed" && isFileProblem(v.error_code)) && (
         <VideoEditor
           id={v.id} status={v.status} visuals={v.visuals} words={words} style={v.style}
           name={v.end_name ?? prof?.full_name ?? ""} city={v.end_city ?? ""} phone={v.end_phone ?? prof?.phone ?? ""}
@@ -52,14 +54,14 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
           {v.status === "approved" && <p className="ok">אושר. אפשר לתזמן פרסום.</p>}
         </div>
       )}
-      {v.status === "approved" && <Publish hasUnknown={(posts ?? []).some((p) => p.status === "unknown")} videoId={v.id} accounts={(accounts ?? []) as { id: string; platform: Platform; display_name: string }[]} />}
+      {v.status === "approved" && <Publish hasUnknown={(posts ?? []).some((p) => p.status === "unknown")} videoId={v.id} accounts={accounts as { id: string; platform: Platform; display_name: string }[]} />}
       {(posts ?? []).map((p) => (
         <div className="card" key={p.id}>
           <div className="row">
-            <span>{PLATFORM_HE[((accounts ?? []).find((a) => a.id === p.account_id)?.platform ?? "instagram") as Platform]}</span>
+            <span>{PLATFORM_HE[(allAccounts ?? []).find((a) => a.id === p.account_id)?.platform as Platform] ?? "רשת שהוסרה"}</span>
             <strong>{POST_STATUS_HE[p.status as keyof typeof POST_STATUS_HE]}</strong>
           </div>
-          <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${p.error_code}` : ""}</div>
+          <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${postErrorText(p.error_code)}` : ""}</div>
           {p.status === "queued" && <CancelPost id={p.id} />}
           {p.status === "unknown" && <ResolvePost id={p.id} />}
         </div>

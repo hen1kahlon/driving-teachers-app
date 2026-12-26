@@ -34,13 +34,13 @@ export const PAGE_FLAG_HE: Record<string, string> = {
 
 export const EXPENSE_UPLOAD_ERRORS: Record<string, string> = {
   unsupported: "סוג הקובץ לא נתמך. אפשר להעלות PDF, תמונה (JPG או PNG), צילום מסך או ZIP.",
-  heic: "זו תמונה בפורמט HEIC. כשבוחרים תמונה מהגלריה דרך הכפתור כאן, האייפון ממיר אותה לבד. אם שלחת קובץ HEIC, שמור אותו כ-JPG ונסה שוב.",
+  heic: "זו תמונה בפורמט HEIC. כשבוחרים תמונה מהגלריה דרך הכפתור כאן, האייפון ממיר אותה לבד. אם שלחת קובץ HEIC, אפשר לשמור אותו כ-JPG ולנסות שוב.",
   too_many_pages: "יש יותר מ-30 עמודים בקובץ אחד. אפשר לפצל אותו לכמה קבצים.",
   zip_too_big: "קובץ ה-ZIP גדול מדי (יותר מ-40 קבצים או 30MB אחרי פתיחה).",
   unreadable_pdf: "לא הצלחנו לפתוח את ה-PDF. ייתכן שהוא פגום או מוגן בסיסמה.",
   empty: "הקובץ ריק.",
   too_large: "הקובץ גדול מ-4MB. אפשר לפצל אותו, או להעלות את התמונות אחת אחת.",
-  failed: "ההעלאה נכשלה. נסה שוב.",
+  failed: "ההעלאה נכשלה. נסה/י שוב.",
 };
 
 export const DOC_TYPE_HE: Record<string, string> = {

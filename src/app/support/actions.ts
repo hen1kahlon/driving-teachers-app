@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { formatCode, generateCode, grantState, parseDuration, parseScopes } from "@/lib/support/grant";
@@ -18,15 +19,17 @@ export async function createSupportGrant(_prev: CreateState, formData: FormData)
 
   const svc = createServiceClient();
   // One open grant at a time: close earlier ones that are still waiting or active.
-  const { data: open } = await svc
+  const { data: open, error: openErr } = await svc
     .from("support_grants")
     .select("id, code_expires_at, redeemed_at, access_expires_at, revoked_at")
     .eq("teacher_id", teacherId)
     .is("revoked_at", null);
-  for (const g of open ?? []) {
+  if (openErr) return { error: "לא הצלחנו ליצור קוד. אפשר לנסות שוב." };
+  for (const g of open) {
     const state = grantState(g);
     if (state === "waiting" || state === "active") {
-      await svc.from("support_grants").update({ revoked_at: new Date().toISOString() }).eq("id", g.id);
+      const { error: closeErr } = await svc.from("support_grants").update({ revoked_at: new Date().toISOString() }).eq("id", g.id);
+      if (closeErr) return { error: "לא הצלחנו לסגור את הגישה הקודמת, ולכן לא נוצר קוד חדש. אפשר לנסות שוב." };
       await audit("support.revoked", teacherId, teacherId, { grant_id: g.id, reason: "replaced" });
     }
   }
@@ -54,13 +57,16 @@ export async function revokeSupportGrant(formData: FormData) {
   if (!teacherId) redirect("/login");
   const id = String(formData.get("id") ?? "");
   const supabase = await createClient(); // Row Level Security: only the teacher's own grant
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("support_grants")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", id)
     .is("revoked_at", null)
     .select("id")
     .maybeSingle();
+  // Saying "cancelled" while support still has access would be the worst mistake here.
+  if (error) redirect("/support?e=revoke");
   if (data) await audit("support.revoked", teacherId, teacherId, { grant_id: id, reason: "teacher" });
+  revalidatePath("/", "layout"); // the strip at the top of every page must stop saying "connected" at once
   redirect("/support?revoked=1");
 }

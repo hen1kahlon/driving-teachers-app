@@ -48,6 +48,8 @@ async function transcribe(row: { id: string; teacher_id: string; file_path: stri
     const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw])).trim());
     // The length is read for free. The minutes are then claimed atomically (one lock per teacher) BEFORE anything is paid for.
     if (!Number.isFinite(dur) || dur <= 0) throw new Error("bad_duration");
+    const audio = await run("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", raw]);
+    if (!audio.trim()) throw new Error("no_audio");
     const claim = await db.rpc("claim_video_minutes", { p_video: row.id, p_seconds: dur });
     const c = claim.data as { ok?: boolean; error?: string } | null;
     if (claim.error || !c) throw new Error("claim_failed");
@@ -61,12 +63,14 @@ async function transcribe(row: { id: string; teacher_id: string; file_path: stri
     form.set("language", "he");
     form.set("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "word");
-    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form });
+    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(600_000) }).catch(() => null);
+    if (!res) throw new Error("transcribe_network");
     if (!res.ok) throw new Error(`transcribe_http_${res.status}`);
     const json = (await res.json()) as { words?: { word: string; start: number; end: number }[] };
     const words: Word[] = (json.words ?? []).map((x) => ({ w: x.word.trim(), s: x.start, e: x.end })).filter((x) => x.w);
     if (!words.length) throw new Error("no_speech");
-    await db.from("videos").update({ transcript: words, duration_seconds: dur, status: "transcript_ready", error_code: null }).eq("id", row.id);
+    const saved = await db.from("videos").update({ transcript: words, duration_seconds: dur, status: "transcript_ready", error_code: null }).eq("id", row.id);
+    if (saved.error) throw new Error("save_failed");
     log("video.transcribed", { words: words.length });
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -119,11 +123,13 @@ async function tick(): Promise<boolean> {
 }
 
 // Failures that are ours (not the teacher's file): the minutes go back, once.
-const OUR_FAULT = new Set(["claim_failed", "transcribe_http_429", "transcribe_http_500", "transcribe_http_502", "transcribe_http_503", "download_failed", "upload_failed", "save_failed", "ffmpeg_failed", "ffprobe_failed", "failed"]);
+const OUR_FAULT = new Set(["claim_failed", "transcribe_network", "download_failed", "upload_failed", "save_failed", "ffmpeg_failed", "ffprobe_failed", "scene_failed", "failed"]);
+const isOurs = (code: string) => OUR_FAULT.has(code) || code.startsWith("transcribe_http_"); // any refusal of the transcription service: a wrong key, no credit, too busy
 async function fail(id: string, e: unknown) {
   const code = (e instanceof Error ? e.message : "failed").split(":")[0].slice(0, 40);
-  if (OUR_FAULT.has(code)) await db.rpc("refund_video_minutes", { p_video: id });
-  await db.from("videos").update({ status: "failed", error_code: code }).eq("id", id);
+  if (isOurs(code)) await db.rpc("refund_video_minutes", { p_video: id });
+  const { error } = await db.from("videos").update({ status: "failed", error_code: code }).eq("id", id);
+  if (error) log("video.fail_not_saved"); // it is picked up as a lost job after 15 minutes
   log("video.failed", { code });
 }
 
@@ -135,7 +141,7 @@ async function callScheduled() {
   // One job that fails does not stop the others, and every failure is logged (a login redirect counts as a failure).
   for (const path of SCHEDULED_PATHS) {
     try {
-      const r = await fetch(`${process.env.APP_URL}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual" });
+      const r = await fetch(`${process.env.APP_URL}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, redirect: "manual", signal: AbortSignal.timeout(310_000) });
       if (!r.ok) log("scheduled.call_failed", { path, code: r.status });
     } catch { log("scheduled.call_failed", { path, code: "network" }); }
   }

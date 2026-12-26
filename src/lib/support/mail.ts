@@ -21,7 +21,7 @@ export function supportEmail(args: { scopes: string[]; redeemedAt: string; expir
       `מתי: ${fmt(args.redeemedAt)}\n` +
       `הגישה פגה ב: ${fmt(args.expiresAt)}\n` +
       `תחומים שאישרת: ${areas}\n\n` +
-      `אם אתה לא אישרת את זה, היכנס לאפליקציה ובטל את הגישה מיד. יומן הגישה: ${args.appUrl}/support\n`,
+      `אם לא אישרת את זה, צריך להיכנס לאפליקציה ולבטל את הגישה מיד. יומן הגישה: ${args.appUrl}/support\n`,
   };
 }
 
@@ -31,7 +31,9 @@ export const resendMailer: Mailer = async (m) => {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": m.idempotencyKey },
     body: JSON.stringify({ from: process.env.MAIL_FROM, to: [m.to], subject: m.subject, text: m.text }),
-  });
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null); // no answer is a failure of this mail only: the others still go out, and this one is tried again
+  if (!res) return { ok: false, code: "network" };
   if (!res.ok) return { ok: false, code: `http_${res.status}` };
   const j = (await res.json().catch(() => ({}))) as { id?: string };
   return { ok: true, id: String(j.id ?? "") };
@@ -74,7 +76,7 @@ export function emailChangeEmail(args: { changedAt: string; newHint: string; app
       `שלום,\n\nכתובת האימייל של החשבון שלך באפליקציה שונתה.\n` +
       `מתי: ${fmtNow(args.changedAt)}\n` +
       `הכתובת החדשה: ${args.newHint}\n\n` +
-      `אם אתה שינית את הכתובת, אין צורך לעשות דבר. אם לא, פנה מיד לתמיכה דרך האתר: ${args.appUrl}/support\n`,
+      `אם שינית את הכתובת, אין צורך לעשות דבר. אם לא, צריך לפנות מיד לתמיכה דרך האתר: ${args.appUrl}/support\n`,
   };
 }
 

@@ -19,12 +19,12 @@ const REASON_HE: Record<string, string> = { teacher: "על ידך", replaced: "�
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem" });
 
-export default async function SupportPage({ searchParams }: { searchParams: Promise<{ revoked?: string }> }) {
+export default async function SupportPage({ searchParams }: { searchParams: Promise<{ revoked?: string; e?: string }> }) {
   const sp = await searchParams;
   const teacherId = await signedInTeacher();
   if (!teacherId) redirect("/login");
   const supabase = await createClient();
-  const [{ data: grants }, { data: log }] = await Promise.all([
+  const [{ data: grants, error: e1 }, { data: log, error: e2 }] = await Promise.all([
     supabase
       .from("support_grants")
       .select("id, scopes, code_expires_at, redeemed_at, access_expires_at, revoked_at, created_at")
@@ -37,7 +37,8 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       .order("created_at", { ascending: false })
       .limit(30),
   ]);
-  const g = grants?.[0];
+  if (e1 || e2) throw new Error("support_read_failed"); // not "support never entered"
+  const g = grants[0];
   const state = g ? grantState(g) : null;
   const open = state === "waiting" || state === "active";
 
@@ -48,7 +49,8 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       <p className="muted">
         התמיכה לא רואה את התוכן שלך אף פעם בלי הסכמה. אם צריך עזרה, אפשר ליצור קוד חד-פעמי ולמסור אותו. הגישה לקריאה בלבד, מוגבלת בזמן, ואפשר לבטל בכל רגע.
       </p>
-      {sp.revoked && <p className="ok" role="status">הגישה בוטלה.</p>}
+      {sp.revoked && !open && <p className="ok" role="status">הגישה בוטלה.</p>}
+      {sp.e && <p className="error" role="alert">הביטול לא הצליח, והגישה עוד פתוחה. צריך לנסות שוב.</p>}
 
       {open && g ? (
         <div className="card">

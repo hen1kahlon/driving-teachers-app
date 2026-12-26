@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logEvent } from "@/lib/log";
-import { validateLead } from "@/lib/leads/rules";
+import { sourceFrom, validateLead } from "@/lib/leads/rules";
 import { createServiceClient } from "@/lib/supabase/server";
 
 const MAX_PER_HOUR = 30;
@@ -12,25 +12,32 @@ export async function POST(request: NextRequest) {
   const f = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const slug = /^[a-f0-9]{10}$/.test(f.slug ?? "") ? f.slug : null;
   if (!slug) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const back = (q: string) => NextResponse.redirect(new URL(`/l/${slug}?${q}`, request.url), 303);
+  // The form asks for JSON, so a mistake does not wipe what was typed. Without scripts it gets a page.
+  const wantsJson = (request.headers.get("accept") ?? "").includes("application/json");
+  const source = sourceFrom(f.source);
+  const page_ = (q: string) => NextResponse.redirect(new URL(`/l/${slug}?${q}`, request.url), 303);
+  const sent = () => (wantsJson ? NextResponse.json({ ok: true }) : page_("sent=1"));
+  const refuse = (error: string, status: number) => (wantsJson ? NextResponse.json({ error }, { status }) : page_(`e=${error}&s=${source}`));
 
-  if (f.website) return back("sent=1"); // honeypot: bots fill it, people never see it
+  if (f.website) return sent(); // honeypot: bots fill it, people never see it
 
   const svc = createServiceClient();
-  const { data: page } = await svc.from("lead_pages").select("teacher_id, enabled").eq("slug", slug).maybeSingle();
-  if (!page?.enabled) return back("e=closed");
+  const { data: page, error: pageErr } = await svc.from("lead_pages").select("teacher_id, enabled").eq("slug", slug).maybeSingle();
+  if (pageErr) return refuse("failed", 500);
+  if (!page?.enabled) return refuse("closed", 409);
 
   const v = validateLead(f, f.source);
-  if (!v.ok) return back(`e=${v.error}&s=${encodeURIComponent(f.source ?? "")}`);
+  if (!v.ok) return refuse(v.error, 400);
 
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
-  const [{ count: hourly }, { count: samePhone }] = await Promise.all([
+  const [{ count: hourly, error: e1 }, { count: samePhone, error: e2 }] = await Promise.all([
     svc.from("leads").select("id", { count: "exact", head: true }).eq("teacher_id", page.teacher_id).gte("created_at", hourAgo),
     svc.from("leads").select("id", { count: "exact", head: true }).eq("teacher_id", page.teacher_id).eq("phone", v.lead.phone).gte("created_at", dayAgo),
   ]);
-  if ((hourly ?? 0) >= MAX_PER_HOUR) return back("e=limit");
-  if ((samePhone ?? 0) >= 1) return back("sent=1"); // same person twice in a day: don't duplicate
+  if (e1 || e2) return refuse("failed", 500); // the limits could not be checked
+  if ((hourly ?? 0) >= MAX_PER_HOUR) return refuse("limit", 429);
+  if ((samePhone ?? 0) >= 1) return sent(); // same person twice in a day: don't duplicate
 
   const l = v.lead;
   const { error } = await svc.from("leads").insert({
@@ -39,8 +46,8 @@ export async function POST(request: NextRequest) {
   });
   if (error) {
     logEvent({ event: "lead.insert_failed", code: error.code ?? "unknown" });
-    return back("e=limit");
+    return refuse("failed", 500);
   }
   logEvent({ event: "lead.created", code: l.source });
-  return back("sent=1");
+  return sent();
 }

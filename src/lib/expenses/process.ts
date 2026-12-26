@@ -84,7 +84,8 @@ export async function processPendingPages(
     const { data: claimed } = await claim.select("id").maybeSingle();
     if (!claimed) continue; // another tab took it
 
-    const release = () => supabase.from("expense_pages").update({ status: "pending", processing_started_at: null }).eq("id", next.id);
+    // Only while it is still ours: the teacher may type the details meanwhile, and what they typed wins.
+    const release = () => supabase.from("expense_pages").update({ status: "pending", processing_started_at: null }).eq("id", next.id).eq("status", "processing");
 
     // Monthly cap: reserve before anything is sent.
     const { data: used, error: capErr } = await supabase.rpc("reserve_ocr_page");
@@ -168,7 +169,8 @@ export async function processPendingPages(
         flags,
         duplicate_of: duplicateOf,
       })
-      .eq("id", next.id);
+      .eq("id", next.id)
+      .eq("status", "processing");
     if (updErr) {
       await giveBack();
       logEvent({ event: "expense.ocr", status: "db_failed", code: updErr.code });

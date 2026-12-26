@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ConfirmDelete, KEEP_BY_LAW } from "@/components/ConfirmDelete";
 import { TestBanner } from "@/components/TestBanner";
 import { CATEGORY_HE, DOC_TYPE_HE, MONTH_HE, PAGE_FLAG_HE, PAGE_STATUS_HE } from "@/lib/expenses/messages";
 import { PAGE_COLUMNS, fmtDay, fmtMoney, signedInTeacher, toViews, type PageRow, type PageView } from "@/lib/expenses/view";
@@ -37,19 +38,28 @@ function Fields({ p }: { p: PageView }) {
   );
 }
 
-export default async function ExpensePage({ params }: { params: Promise<{ id: string }> }) {
+const ERR_HE: Record<string, string> = {
+  save: "השינוי לא נשמר. אפשר לנסות שוב.",
+  delete: "המחיקה לא הצליחה, והעמוד עוד כאן. אפשר לנסות שוב.",
+};
+
+export default async function ExpensePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string }> }) {
   const { id } = await params;
+  const { e } = await searchParams;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const teacherId = await signedInTeacher();
   if (!teacherId) redirect("/login");
   const supabase = await createClient();
-  const { data } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error("expense_read_failed");
   if (!data) notFound();
   const [p] = await toViews(teacherId, [data as PageRow]);
   const { data: upload } = await supabase.from("expense_uploads").select("channel").eq("id", p.upload_id).maybeSingle();
   const fromCamera = upload?.channel === "camera";
   let other: PageView | null = null;
   if (p.duplicate_of) {
-    const { data: o } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", p.duplicate_of).maybeSingle();
+    const { data: o, error: otherErr } = await supabase.from("expense_pages").select(PAGE_COLUMNS).eq("id", p.duplicate_of).maybeSingle();
+    if (otherErr) throw new Error("expense_read_failed");
     if (o) [other] = await toViews(teacherId, [o as PageRow]);
   }
   const initial = {
@@ -69,6 +79,7 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       <p>
         <span className={`badge ${p.status}`}>{PAGE_STATUS_HE[p.status]}</span>
       </p>
+      {e && <p className="error" role="alert">{ERR_HE[e] ?? ERR_HE.save}</p>}
 
       {p.status === "possible_duplicate" && other && (
         <div className="card">
@@ -122,6 +133,14 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
+      {(p.status === "pending" || p.status === "processing") && (
+        <details className="card">
+          <summary>לא מחכים לקריאה? אפשר להקליד את הפרטים</summary>
+          <p className="muted">אחרי השמירה העמוד נספר כהוצאה, ולא ייקרא אוטומטית.</p>
+          <ManualForm pageId={p.id} initial={initial} submitLabel="שמירה וספירה כהוצאה" />
+        </details>
+      )}
+
       {flags.length > 0 && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>הערות</h2>
@@ -140,9 +159,11 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
         </details>
       )}
 
-      <form action={deletePage.bind(null, p.id)}>
-        <button className="btn secondary danger" type="submit">מחיקת העמוד</button>
-      </form>
+      <ConfirmDelete label="מחיקת העמוד" warning={KEEP_BY_LAW}>
+        <form action={deletePage.bind(null, p.id)}>
+          <button className="btn danger-solid" type="submit">כן, למחוק</button>
+        </form>
+      </ConfirmDelete>
       <Link className="btn link" href={`/expenses/month/${p.month.slice(0, 7)}`}>לחודש {MONTH_HE(p.month)}</Link>
       <Link className="btn link" href="/expenses">חזרה להוצאות</Link>
     </main>

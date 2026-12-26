@@ -18,12 +18,13 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   if (!(await signedInTeacher())) redirect("/login");
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase.from("social_accounts").select("id, platform, display_name, status").neq("status", "disconnected").order("created_at");
+  const { data, error } = await supabase.from("social_accounts").select("id, platform, display_name, status").neq("status", "disconnected").order("created_at");
+  if (error) throw new Error("social_read_failed"); // not "nothing connected"
   return (
     <main>
       <TestBanner />
       <h1>חיבור רשתות חברתיות</h1>
-      {sp.connected && <p className="ok">חוברו {sp.connected} חשבונות.</p>}
+      {sp.connected && <p className="ok">{sp.connected === "1" ? "חשבון אחד חובר." : "החשבונות חוברו."}</p>}
       {sp.error && <p className="warn">{ERRORS[sp.error] ?? ERRORS.failed}</p>}
       {(data ?? []).map((a) => (
         <div className="card" key={a.id}>

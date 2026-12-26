@@ -8,8 +8,9 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   await requireAdmin();
   const supabase = await createClient();
-  const { data } = await supabase.from("schools").select("id, name, city, status, source").is("merged_into_id", null).order("status").order("name");
-  const schools = data ?? [];
+  const { data, error } = await supabase.from("schools").select("id, name, city, status, source").is("merged_into_id", null).order("status").order("name");
+  if (error) throw new Error("schools_read_failed");
+  const schools = data;
   return (
     <main>
       <TestBanner />
@@ -34,7 +35,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                 <label>
                   מיזוג אל
                   <select name="into" defaultValue="">
-                    <option value="" disabled>בחר בית ספר</option>
+                    <option value="" disabled>בחירת בית ספר</option>
                     {schools.filter((o) => o.id !== s.id).map((o) => (
                       <option key={o.id} value={o.id}>{o.name}{o.city ? `, ${o.city}` : ""}</option>
                     ))}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
-import { evaluatePage, vatFits } from "@/lib/expenses/checks";
+import { evaluatePage, flagsAfterEdit, vatFits } from "@/lib/expenses/checks";
 import { isPossibleDuplicate, type DupFields } from "@/lib/expenses/duplicates";
 import { createAnthropicOcr, costUsd, pickOcrModel } from "@/lib/expenses/ocr/anthropic";
 import { createFixtureOcr, expectedToExtraction, loadFixturePages } from "@/lib/expenses/ocr/fixtures";
@@ -131,6 +131,10 @@ describe("self-checks on what OCR read", () => {
     expect(vatFits(29984, 4574)).toBe(true);
     expect(vatFits(29984, 4500)).toBe(true); // within 1 shekel
     expect(vatFits(29984, 2000)).toBe(false);
+    // Typed by hand: a slip in the VAT is noted, and a note the teacher settled goes away.
+    expect(flagsAfterEdit(["declined"], { totalAgorot: 118050, vatAgorot: 50000, vehicle: false })).toEqual(["vat_mismatch", "edited"]);
+    expect(flagsAfterEdit(["vat_mismatch", "vat_missing", "fuel_no_vehicle", "edited"], { totalAgorot: 11800, vatAgorot: 1800, vehicle: true })).toEqual(["edited"]);
+    expect(flagsAfterEdit(["possible_duplicate"], { totalAgorot: 11800, vatAgorot: null, vehicle: false })).toEqual(["possible_duplicate", "edited"]);
   });
 });
 

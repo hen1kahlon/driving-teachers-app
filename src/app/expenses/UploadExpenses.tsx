@@ -19,9 +19,9 @@ export function UploadExpenses({ waiting, ocrReady }: { waiting: number; ocrRead
   async function readPages() {
     let done = 0;
     for (let round = 0; round < 100; round++) {
-      const res = await fetch("/expenses/process", { method: "POST" });
-      const reply = (await res.json().catch(() => null)) as ProcessReply | null;
-      if (!res.ok || !reply) {
+      const res = await fetch("/expenses/process", { method: "POST" }).catch(() => null); // no reception: say so, do not stay "working"
+      const reply = (await res?.json().catch(() => null)) as ProcessReply | null | undefined;
+      if (!res?.ok || !reply) {
         setStopNote("הקריאה נעצרה בגלל תקלה. הקבצים נשמרו, ונמשיך כשתחזור לדף.");
         break;
       }

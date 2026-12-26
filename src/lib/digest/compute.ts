@@ -1,4 +1,5 @@
 // "What needs attention" for a teacher, from already-loaded counts. Pure, so it is easy to test.
+import { qty } from "@/lib/he";
 
 export type DigestInput = {
   today: string; // YYYY-MM-DD, Israel
@@ -15,6 +16,11 @@ export type DigestInput = {
   packageState: "done" | "unsent" | "missing";
   packagePeriodText: string;
   packagePeriodStart: string;
+  packagePeriodEnd: string;
+  /** Anything at all from that period: income or expenses, counted or not. */
+  packagePeriodHasData: boolean;
+  /** The day the teacher joined, or null when it could not be read. */
+  joinedOn: string | null;
   /** Videos that will be deleted within a week. */
   videosGoingSoon: number;
 };
@@ -42,21 +48,23 @@ export function computeDigest(i: DigestInput): DigestItem[] {
   const thisMonth = firstOf(i.today);
   const prev = [1, 2, 3].map((n) => addMonths(thisMonth, -n));
 
-  if (i.packageState === "missing")
+  // A period that ended before the teacher joined, with nothing in it, is not ours to remind about.
+  const packageIsOurs = i.packagePeriodHasData || i.joinedOn === null || i.packagePeriodEnd >= i.joinedOn;
+  if (i.packageState === "missing" && packageIsOurs)
     items.push({ key: "package_missing", level: "action", href: `/accountant?start=${i.packagePeriodStart}`, text: `התקופה ${i.packagePeriodText} הסתיימה. כדאי לבדוק שהכול נקלט ולהכין חבילה לרואה החשבון.` });
   if (i.packageState === "unsent")
     items.push({ key: "package_unsent", level: "action", href: `/accountant?start=${i.packagePeriodStart}`, text: `החבילה של ${i.packagePeriodText} מוכנה ועוד לא נשלחה.` });
 
   if (i.expensesUnreadable > 0)
-    items.push({ key: "unreadable", level: "action", href: "/expenses", text: `${i.expensesUnreadable} עמודי הוצאות לא נקראו וממתינים להשלמה שלך.` });
+    items.push({ key: "unreadable", level: "action", href: "/expenses", text: `${qty(i.expensesUnreadable, "עמוד הוצאות אחד לא נקרא וממתין", "עמודי הוצאות לא נקראו וממתינים")} להשלמה שלך.` });
   if (i.expensesPossibleDuplicate > 0)
-    items.push({ key: "duplicates", level: "action", href: "/expenses", text: `${i.expensesPossibleDuplicate} כפילויות אפשריות מחכות להחלטה. הן לא נספרות עד שתחליט/י.` });
+    items.push({ key: "duplicates", level: "action", href: "/expenses", text: `${qty(i.expensesPossibleDuplicate, "כפילות אפשרית אחת מחכה להחלטה. היא לא נספרת", "כפילויות אפשריות מחכות להחלטה. הן לא נספרות")} עד שתחליט/י.` });
   if (i.incomeReportsToReview > 0)
-    items.push({ key: "income_review", level: "action", href: "/income", text: `${i.incomeReportsToReview} דוחות הכנסות עם אזהרות מחכים לבדיקה.` });
+    items.push({ key: "income_review", level: "action", href: "/income", text: `${qty(i.incomeReportsToReview, "דוח הכנסות אחד עם אזהרות מחכה", "דוחות הכנסות עם אזהרות מחכים")} לבדיקה.` });
   if (i.videosGoingSoon > 0)
     items.push({ key: "videos_going", level: "action", href: "/videos", text: i.videosGoingSoon === 1 ? "סרטון אחד יימחק בשבוע הקרוב. כדאי לסיים או להוריד אותו לפני כן." : `${i.videosGoingSoon} סרטונים יימחקו בשבוע הקרוב. כדאי לסיים או להוריד אותם לפני כן.` });
   if (i.expensesWaiting > 0)
-    items.push({ key: "waiting", level: "heads_up", href: "/expenses", text: `${i.expensesWaiting} עמודי הוצאות שמורים וממתינים לקריאה.` });
+    items.push({ key: "waiting", level: "heads_up", href: "/expenses", text: `${qty(i.expensesWaiting, "עמוד הוצאות אחד שמור וממתין", "עמודי הוצאות שמורים וממתינים")} לקריאה.` });
 
   // A monthly document that normally arrives, and has not arrived this month.
   if (Number(i.today.slice(8, 10)) >= GRACE_DAY) {

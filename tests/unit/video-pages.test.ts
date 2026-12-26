@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 const video = { id: "v1", title: "שיעור", style: "clean", status: "ready", size_bytes: 1048576, created_at: day(-80), visuals: true, transcript: [{ w: "שלום" }], end_name: null, end_city: null, end_phone: null, error_code: null, edited_path: "t1/v1/edited.mp4", raw_expires_at: null, raw_deleted_at: null as string | null, edited_expires_at: day(3) as string | null, video_posts: [] as unknown[] };
 const list = async () => renderToStaticMarkup(await (await import("@/app/videos/page")).default());
-const one = async () => renderToStaticMarkup(await (await import("@/app/videos/[id]/page")).default({ params: Promise.resolve({ id: "v1" }) }));
+const one = async () => renderToStaticMarkup(await (await import("@/app/videos/[id]/page")).default({ params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) }));
 
 describe("video screens", () => {
   it("the list explains the rule and warns only about a video in its last week", async () => {
@@ -65,7 +65,7 @@ describe("video screens", () => {
   it("a second edit that failed: the first one can still be watched and downloaded, but not approved", async () => {
     s.video = { ...video, status: "failed", raw_expires_at: day(5) };
     const html = await one();
-    for (const there of ["<video", "הורדה", "זו העריכה הקודמת", "ערוך את הסרטון"]) expect(html).toContain(there);
+    for (const there of ["<video", "הורדה", "זו העריכה הקודמת", "עריכת הסרטון"]) expect(html).toContain(there);
     expect(html).not.toContain("אישור הסרטון");
   });
 
@@ -74,7 +74,7 @@ describe("video screens", () => {
     s.posts = [{ id: "p1", account_id: "a1", scheduled_at: day(-80), status: "published", error_code: null }];
     const html = await one();
     expect(html).toContain("הקבצים של הסרטון נמחקו");
-    for (const gone of ["<video", "הורדה", "אישור הסרטון", "עריכה מחדש</button>", "ערוך את הסרטון"]) expect(html).not.toContain(gone);
+    for (const gone of ["<video", "הורדה", "אישור הסרטון", "עריכה מחדש</button>", "עריכת הסרטון"]) expect(html).not.toContain(gone);
     expect(html).toContain("שיעור"); // the title and the history of posts stay
   });
 });

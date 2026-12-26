@@ -1,4 +1,5 @@
 /** Pure rules for inquiries (leads). No database, no personal data in logs. */
+import { durationText } from "@/lib/he";
 
 export const SOURCES = ["instagram", "tiktok", "facebook", "google", "easy", "referral", "whatsapp", "qr", "video", "direct"] as const;
 export type Source = (typeof SOURCES)[number];
@@ -63,6 +64,7 @@ export function validateLead(f: Record<string, unknown>, source: unknown): { ok:
 export const ERROR_HE: Record<string, string> = {
   name: "צריך לכתוב שם פרטי.", phone: "מספר הטלפון לא נראה תקין.", license: "צריך לבחור סוג רישיון.",
   consent: "צריך לאשר שמותר ליצור קשר.", limit: "נשלחו הרבה פניות. אפשר לנסות שוב מאוחר יותר.", closed: "הדף לא זמין כרגע.",
+  failed: "השליחה לא הצליחה. הפרטים שמילאתם עוד כאן, ואפשר לנסות שוב.",
 };
 
 /** wa.me link: works with WhatsApp and WhatsApp Business. */
@@ -107,8 +109,5 @@ export function leadStats(leads: LeadLite[]) {
 }
 
 export function fmtMinutes(m: number | null): string {
-  if (m === null) return "אין עדיין";
-  if (m < 60) return `${m} דקות`;
-  const h = Math.round(m / 6) / 10;
-  return h < 48 ? `${h} שעות` : `${Math.round(h / 24)} ימים`;
+  return m === null ? "אין עדיין" : m < 1 ? "פחות מדקה" : durationText(m);
 }

@@ -50,6 +50,17 @@ export function vatFits(totalAgorot: number, vatAgorot: number): boolean {
   return Math.abs(Math.abs(vatAgorot) - expected) <= Math.max(100, Math.round(Math.abs(totalAgorot) * 0.01));
 }
 
+/** Notes left on a page after the teacher typed its details: what they fixed goes away, and a new slip in the VAT is noted. */
+export function flagsAfterEdit(before: string[], v: { totalAgorot: number; vatAgorot: number | null; vehicle: boolean }): string[] {
+  const settled = ["not_readable", "missing_total", "declined", "not_expense", "missing_date", "date_in_future", "date_too_old", "vat_mismatch", "credit", "edited"];
+  if (v.vatAgorot !== null) settled.push("vat_missing");
+  if (v.vehicle) settled.push("fuel_no_vehicle");
+  const out = before.filter((f) => !settled.includes(f));
+  if (v.totalAgorot < 0) out.push("credit");
+  if (v.vatAgorot && !vatFits(v.totalAgorot, v.vatAgorot)) out.push("vat_mismatch");
+  return [...new Set([...out, "edited"])];
+}
+
 export function evaluatePage(
   read: Extraction | null,
   ctx: { uploadedAt: Date; now: Date; teacherNationalId?: string; /** YYYY-MM-01 the teacher chose when scanning */ fallbackMonth?: string | null },

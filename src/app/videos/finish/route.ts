@@ -23,12 +23,16 @@ export async function POST(request: NextRequest) {
   }
   if (row.status === "uploading") {
     // Package limit: checked before the paid steps (transcription) can start.
-    const plan = await planState(svc, who.teacherId);
+    const plan = await planState(svc, who.teacherId).catch(() => "failed" as const);
+    if (plan === "failed") return NextResponse.json({ error: "failed" }, { status: 500 });
     if (!plan || !plan.active) return NextResponse.json({ error: "plan_inactive" }, { status: 402 });
     const over = checkMinutes(plan.limits, plan.used);
     if (over) return NextResponse.json({ error: over }, { status: 402 });
   }
-  if (row.status === "uploading") await svc.from("videos").update({ status: "uploaded" }).eq("id", id).eq("teacher_id", who.teacherId);
+  if (row.status === "uploading") {
+    const { error } = await svc.from("videos").update({ status: "uploaded" }).eq("id", id).eq("teacher_id", who.teacherId);
+    if (error) return NextResponse.json({ error: "failed" }, { status: 500 });
+  }
   logEvent({ event: "video.finish", status: "ok" });
   return NextResponse.json({ ok: true });
 }

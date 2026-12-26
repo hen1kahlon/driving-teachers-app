@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 function hebrewAuthError(message: string, mode: "signin" | "signup"): string {
   const m = message.toLowerCase();
+  if (m.includes("banned")) return "החשבון הזה מושהה. הנתונים שמורים, ולפרטים אפשר לפנות לתמיכה.";
   if (m.includes("database error saving new user") || m.includes("signups are closed")) {
     return "ההרשמה עוד סגורה: האפליקציה בבנייה ופתוחה רק לחשבונות בדיקה.";
   }

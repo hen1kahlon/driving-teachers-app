@@ -46,6 +46,8 @@ export async function buildWorkbook(args: {
   incomeDocs: IncomeDocRow[];
   expenseDocs: ExpenseDocRow[];
   teacherName: string;
+  /** The VAT of Alpha Drive documents was worked out from the total, by the teacher's confirmation. */
+  alphaVatFromTotal?: boolean;
 }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = args.teacherName;
@@ -82,6 +84,11 @@ export async function buildWorkbook(args: {
   sum.addRow([]);
   sum.addRow([`מסמכי הכנסה: ${args.summary.income.count}. מסמכי הוצאה: ${args.summary.expenses.count}.`]);
   sum.addRow(["זיכויים מופיעים בסכום שלילי. מסמכים שסומנו ככפילות לא נספרו."]);
+  const unknown = args.summary.income.vatUnknown;
+  if (unknown.count > 0)
+    sum.addRow([`שימו לב: ב-${unknown.count} מסמכי הכנסה (סך הכול ${(unknown.total / 100).toFixed(2)} ש"ח) המע"מ לא ידוע, כי הוא לא מופיע בדוח. הם נספרו במלואם בעמודה "לפני מע"מ", והתא שלהם בגיליון ההכנסות ריק.`]).font = { bold: true, color: { argb: "FFB42318" } };
+  if (args.alphaVatFromTotal)
+    sum.addRow(['המע"מ של מסמכי אלפא דרייב חושב מהסכום הכולל, לפי אישור המורה שהסכומים כוללים מע"מ. הוא לא מופיע בדוח המקורי.']);
   sum.columns = [{ width: 22 }, ...Array.from({ length: 7 }, () => ({ width: 18 }))];
   sum.eachRow((row) => row.eachCell((cell) => { if (typeof cell.value === "number" || (cell.value && typeof cell.value === "object" && "formula" in cell.value)) cell.numFmt = ILS; }));
   sum.getColumn(2).numFmt = ILS;
