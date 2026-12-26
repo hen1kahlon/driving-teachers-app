@@ -3,7 +3,7 @@ import { decryptBytes, decryptWithKey, encryptWithKey } from "@/lib/crypto/envel
 import { logEvent } from "@/lib/log";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
-import { evaluatePage } from "./checks";
+import { evaluatePage, sureDocumentType } from "./checks";
 import { isPossibleDuplicate, type DupFields } from "./duplicates";
 import { BUCKET } from "./ingest";
 import { getOcrSetup } from "./ocr/provider";
@@ -154,7 +154,7 @@ export async function processPendingPages(
         processing_started_at: null,
         ocr_model: model,
         ocr_at: new Date().toISOString(),
-        document_type: read?.document_type ?? null,
+        document_type: sureDocumentType(read),
         category: read?.category ?? null,
         doc_date: verdict.docDate,
         doc_time: verdict.docTime,

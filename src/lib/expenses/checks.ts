@@ -7,6 +7,15 @@ import type { Extraction } from "./ocr/schema";
 
 export const VAT_RATE = 0.18;
 
+/**
+ * What kind of document it is, or null when that is not clear: a plain receipt gives no VAT to deduct, yet this one shows VAT.
+ * Often it is a tax invoice whose title was misread, and the VAT report then asks the teacher instead of dropping the VAT.
+ */
+export function sureDocumentType(read: Pick<Extraction, "document_type" | "vat_amount"> | null): Extraction["document_type"] | null {
+  if (!read || (read.document_type === "receipt" && (read.vat_amount ?? 0) > 0)) return null;
+  return read.document_type;
+}
+
 export type PageStatus = "accepted" | "unreadable";
 
 export type Verdict = {
