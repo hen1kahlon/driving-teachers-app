@@ -65,4 +65,10 @@ export const UPLOAD_ERRORS: Record<string, string> = {
 };
 
 export const SOURCE_HE = { adi_mobile: "עדי מובייל", alpha_drive: "אלפא דרייב" } as const;
-export const STATUS_HE = { accepted: "נקלט", needs_review: "נקלט, כדאי להציץ", rejected: "לא נקלט" } as const;
+const STATUS_HE = { accepted: "נקלט", needs_review: "נקלט, כדאי להציץ", rejected: "לא נקלט" } as const;
+
+/** What the badge says. Once the teacher has checked the report it no longer asks for attention. */
+export function reportBadge(r: { status: string; reviewed_at: string | null }): { className: string; text: string } {
+  if (r.status === "needs_review" && r.reviewed_at) return { className: "badge accepted", text: "נקלט ונבדק" };
+  return { className: `badge ${r.status}`, text: STATUS_HE[r.status as keyof typeof STATUS_HE] };
+}

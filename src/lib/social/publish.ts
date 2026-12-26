@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { VIDEO_BUCKET } from "@/lib/video/rules";
 import { ADAPTERS, PublishError, type PublishInput, type PublishResult } from "./adapters";
 import type { Platform } from "./platforms";
-import { openToken } from "./tokens";
+import { freshAccessToken } from "./refresh";
 
 /** Publishes every post whose time has come. Safe to call often; one post is claimed by one caller only. */
 export async function runDuePosts(limit = 5, adapters: Record<Platform, (i: PublishInput) => Promise<PublishResult>> = ADAPTERS): Promise<{ published: number; failed: number }> {
@@ -19,19 +19,19 @@ export async function runDuePosts(limit = 5, adapters: Record<Platform, (i: Publ
     // Once the adapter is called, the post may be live. From then on an unclear failure is "unknown", never "failed".
     let sending = false, sent = false;
     try {
-      const [{ data: video }, { data: acc }] = await Promise.all([
-        svc.from("videos").select("edited_path, status, teacher_id").eq("id", claimed.video_id).single(),
-        svc.from("social_accounts").select("platform, external_id, access_token_enc, expires_at, status, teacher_id").eq("id", claimed.account_id).single(),
+      const [{ data: video, error: e1 }, { data: acc, error: e2 }] = await Promise.all([
+        svc.from("videos").select("edited_path, status, teacher_id").eq("id", claimed.video_id).maybeSingle(),
+        svc.from("social_accounts").select("platform, external_id, access_token_enc, refresh_token_enc, expires_at, status, teacher_id").eq("id", claimed.account_id).maybeSingle(),
       ]);
+      if (e1 || e2) throw new PublishError("read_failed"); // says nothing about the account
       // Every post is checked against its own teacher: the video and the account must both belong to the teacher who scheduled it.
       if (video && video.teacher_id !== claimed.teacher_id) throw new PublishError("owner_mismatch");
       if (acc && acc.teacher_id !== claimed.teacher_id) throw new PublishError("owner_mismatch");
       if (!video?.edited_path || video.status !== "approved") throw new PublishError("video_not_approved");
       if (!acc || acc.status !== "active") throw new PublishError("needs_reconnect");
-      if (acc.expires_at && new Date(acc.expires_at).getTime() < Date.now()) throw new PublishError("token_expired");
+      const token = await freshAccessToken(svc, claimed.teacher_id, claimed.account_id, acc);
       const { data: signed } = await svc.storage.from(VIDEO_BUCKET).createSignedUrl(video.edited_path, 3600);
       if (!signed) throw new PublishError("no_video_link");
-      const token = await openToken(claimed.teacher_id, "access", acc.access_token_enc);
       sending = true;
       const r = await adapters[acc.platform as Platform]({
         token, externalId: acc.external_id, caption: claimed.caption, videoUrl: signed.signedUrl, fetch,
@@ -48,7 +48,8 @@ export async function runDuePosts(limit = 5, adapters: Record<Platform, (i: Publ
       const code = (sent ? "record_failed" : e instanceof PublishError ? e.code : sending ? "unexpected_after_send" : "failed").slice(0, 60);
       await svc.from("video_posts").update({ status: unclear ? "unknown" : "failed", error_code: code }).eq("id", id);
       if (code === "needs_reconnect" || code.endsWith("_401") || code.endsWith("_403") || code === "token_expired") {
-        await svc.from("social_accounts").update({ status: "needs_reconnect" }).eq("id", claimed.account_id);
+        // Only an active one: an account that was disconnected meanwhile stays disconnected.
+        await svc.from("social_accounts").update({ status: "needs_reconnect" }).eq("id", claimed.account_id).eq("status", "active");
       }
       failed++;
       logEvent({ event: "post.failed", code });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { CATEGORY_HE, MONTH_HE, PAGE_STATUS_HE } from "@/lib/expenses/messages";
+import { qty } from "@/lib/he";
 import { getOcrSetup } from "@/lib/expenses/ocr/provider";
 import { getOcrUsage } from "@/lib/expenses/usage";
 import { PAGE_COLUMNS, fmtDay, fmtMoney, signedInTeacher, toViews, type PageRow } from "@/lib/expenses/view";
@@ -18,12 +19,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   if (!teacherId) redirect("/login");
   const supabase = await createClient();
 
-  const [usage, realOpen, pages, { data: toReview }] = await Promise.all([
+  const [usage, realOpen, pages, { data: toReview, error: reviewErr }] = await Promise.all([
     getOcrUsage(teacherId),
     getRealTeachersOpen(),
     selectAll<FolderRow>(() => supabase.from("expense_pages").select("id, month, status, total_amount, vat_amount", { count: "exact" })),
     supabase.from("expense_pages").select(PAGE_COLUMNS).in("status", ["unreadable", "possible_duplicate"]).order("created_at", { ascending: false }).order("page_index"),
   ]);
+  if (reviewErr) throw new Error("expenses_read_failed"); // not "nothing to approve"
   const ocrReady = Boolean(getOcrSetup(realOpen).provider);
   const waiting = pages.filter((p) => p.status === "pending" || p.status === "processing").length;
   const review = await toViews(teacherId, (toReview ?? []) as PageRow[]);
@@ -62,9 +64,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         {usage.used >= usage.cap ? (
           <p className="error">הגעת לתקרה החודשית. עמודים חדשים נשמרים וימתינו לחודש הבא.</p>
         ) : usage.used >= usage.alertAt ? (
-          <p className="warn">התקרבת לתקרה: נשארו {usage.cap - usage.used} עמודים החודש.</p>
+          <p className="warn">התקרבת לתקרה: {usage.cap - usage.used === 1 ? "נשאר עמוד אחד" : `נשארו ${usage.cap - usage.used} עמודים`} החודש.</p>
         ) : null}
-        {!ocrReady && <p className="notice">הקריאה האוטומטית עוד לא הופעלה. הקבצים נשמרים וימתינו לה.</p>}
+        {!ocrReady && <p className="notice">הקריאה האוטומטית עוד לא הופעלה. הקבצים נשמרים וימתינו לה. בינתיים אפשר לפתוח עמוד ולהקליד את הפרטים.</p>}
       </div>
 
       <Link className="btn" href="/expenses/scan">צילום קבלה</Link>
@@ -97,8 +99,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <span className="amount">{fmtMoney(m.total)} ₪</span>
           </div>
           <p className="muted">
-            {m.count} הוצאות, מתוכן מע"מ <span className="amount">{fmtMoney(m.vat)} ₪</span>
-            {m.open > 0 && <span className="warn">. {m.open} עוד לא נקלטו</span>}
+            {qty(m.count, "הוצאה אחת", "הוצאות")}, מע"מ <span className="amount">{fmtMoney(m.vat)} ₪</span>
+            {m.open > 0 && <span className="warn">. {qty(m.open, "עמוד אחד עוד לא נקלט", "עמודים עוד לא נקלטו")}</span>}
           </p>
         </Link>
       ))}

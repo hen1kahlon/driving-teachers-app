@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
-import { PLATFORM_HE, POST_STATUS_HE, type Platform } from "@/lib/social/platforms";
+import { PLATFORM_HE, POST_STATUS_HE, postErrorText, type Platform } from "@/lib/social/platforms";
 import { LIMIT_ERRORS } from "@/lib/plans/rules";
 import { goesSoon, keepLines } from "@/lib/video/retention";
 import { STATUS_HE } from "@/lib/video/rules";
@@ -18,12 +18,14 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   if (!(await signedInTeacher())) redirect("/login");
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: v }, { data: prof }, { data: accounts }, { data: posts }] = await Promise.all([
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const [{ data: v, error: e1 }, { data: prof, error: e2 }, { data: accounts, error: e3 }, { data: posts, error: e4 }] = await Promise.all([
     supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
     supabase.from("social_accounts").select("id, platform, display_name").eq("status", "active"),
     supabase.from("video_posts").select("id, account_id, scheduled_at, status, error_code").eq("video_id", id).order("scheduled_at"),
   ]);
+  if (e1 || e2 || e3 || e4) throw new Error("video_read_failed");
   if (!v) notFound();
   const status = v.status as keyof typeof STATUS_HE;
   const words = ((v.transcript as { w: string }[] | null) ?? []).map((x) => x.w);
@@ -59,7 +61,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
             <span>{PLATFORM_HE[((accounts ?? []).find((a) => a.id === p.account_id)?.platform ?? "instagram") as Platform]}</span>
             <strong>{POST_STATUS_HE[p.status as keyof typeof POST_STATUS_HE]}</strong>
           </div>
-          <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${p.error_code}` : ""}</div>
+          <div className="muted">{new Date(p.scheduled_at).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}{p.error_code ? ` · ${postErrorText(p.error_code)}` : ""}</div>
           {p.status === "queued" && <CancelPost id={p.id} />}
           {p.status === "unknown" && <ResolvePost id={p.id} />}
         </div>

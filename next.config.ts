@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // PDF.js runs on the server only, as a plain Node package.
-  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "sharp"],
+  // ExcelJS too: one of its parts looks for an optional package that we do not use, and packing it would fail.
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "sharp", "exceljs"],
   async headers() {
     return [
       {

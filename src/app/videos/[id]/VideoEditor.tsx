@@ -30,7 +30,7 @@ export function VideoEditor(p: Props) {
     const saved = words.length === 0 || (await post("/videos/transcript", { id: p.id, words }));
     const queued = saved && (await post("/videos/render", { id: p.id, style, visuals, name, city, phone }));
     setBusy(false);
-    if (!queued) return setMsg("לא הצלחתי לשלוח לעריכה. בדוק שהטלפון תקין ונסה שוב.");
+    if (!queued) return setMsg("לא הצלחנו לשלוח לעריכה. כדאי לבדוק שמספר הטלפון תקין ולנסות שוב.");
     router.refresh();
   }
 
@@ -58,7 +58,7 @@ export function VideoEditor(p: Props) {
       <input placeholder="שם" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       <input placeholder="עיר" value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} />
       <input placeholder="טלפון" value={phone} maxLength={20} inputMode="tel" onChange={(e) => setPhone(e.target.value)} />
-      <button className="btn" disabled={busy} onClick={send}>{busy ? "שולח..." : p.status === "ready" ? "עריכה מחדש" : "ערוך את הסרטון"}</button>
+      <button className="btn" disabled={busy} onClick={send}>{busy ? "שולח..." : p.status === "ready" ? "עריכה מחדש" : "עריכת הסרטון"}</button>
       {msg && <p role="alert">{msg}</p>}
     </div>
   );

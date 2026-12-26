@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { qty } from "@/lib/he";
 import { grantState } from "@/lib/support/grant";
 import { loadDigest } from "@/lib/digest/load";
+import { logEvent } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 
 const STATUS_HE = { trial: "תקופת ניסיון", active: "פעיל", canceled: "בוטל" } as const;
@@ -14,14 +16,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const teacherId = data?.claims?.sub;
   if (!teacherId) redirect("/login");
 
-  const [{ data: profile }, { data: sub }] = await Promise.all([
+  const [{ data: profile, error: profileErr }, { data: sub, error: subErr }] = await Promise.all([
     supabase.from("teacher_profiles").select("full_name, report_period_months, business_type, schools(name)").eq("user_id", teacherId).maybeSingle(),
     supabase.from("subscriptions").select("status, trial_ends_at").eq("user_id", teacherId).maybeSingle(),
   ]);
+  if (profileErr || subErr) throw new Error("home_read_failed"); // not "no profile yet"
   if (!profile) redirect("/onboarding");
   if (!profile.business_type) redirect("/profile");
 
-  const digest = await loadDigest(teacherId, profile.report_period_months);
+  // A failed check must not say "all is well", and must not take the whole menu down with it either.
+  const digest = await loadDigest(teacherId, profile.report_period_months).catch(() => {
+    logEvent({ event: "home.digest", status: "failed" });
+    return null;
+  });
 
   const { data: lastGrant } = await supabase
     .from("support_grants")
@@ -46,7 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             <span>מנוי</span>
             <strong>
               {STATUS_HE[sub.status as keyof typeof STATUS_HE]}
-              {sub.status === "trial" && daysLeft !== null ? `, עוד ${daysLeft} ימים` : ""}
+              {sub.status === "trial" && daysLeft !== null ? (daysLeft === 0 ? ", הסתיימה" : `, ${qty(daysLeft, "עוד יום אחד", "ימים נשארו")}`) : ""}
             </strong>
           </div>
         )}
@@ -64,7 +71,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       )}
       <div className="card">
         <h2>מה צריך תשומת לב</h2>
-        {digest.length === 0 ? (
+        {digest === null ? (
+          <p className="warn" role="alert">לא הצלחנו לבדוק עכשיו מה מחכה לך. אפשר לרענן את הדף בעוד רגע.</p>
+        ) : digest.length === 0 ? (
           <p className="ok">הכול מסודר. אין מסמכים חסרים ואין משהו שמחכה לך.</p>
         ) : (
           <ul>

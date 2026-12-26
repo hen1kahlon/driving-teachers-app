@@ -4,6 +4,8 @@ Flow: the teacher connects accounts at `/social` (one login for Facebook+Instagr
 
 Security: tokens are encrypted with the teacher's own key (`social_access` / `social_refresh` contexts), the browser cannot read them (column grants), posts are created by the server only, the OAuth `state` is signed, ties the return to the teacher and provider, and expires after 10 minutes. The publisher route needs `CRON_SECRET`.
 
+**Renewing the permission** (`src/lib/social/refresh.ts`): YouTube and TikTok access tokens are short-lived, so just before sending, a token with less than 10 minutes left is renewed. TikTok replaces the refresh token every time, and the new one is stored. `invalid_grant` means the teacher must connect again; any other fault is treated as temporary, the post fails before anything was sent and can be scheduled again. Page tokens of Meta have no end date.
+
 **Status: not yet run against the real networks.** The adapters are tested with simulated answers only; they need the developer apps below. Expect small fixes on the first real run.
 
 ## What each network needs (Hen, or each teacher's school owner, once)
@@ -13,4 +15,4 @@ Security: tokens are encrypted with the teacher's own key (`social_access` / `so
 
 Environment variables (web app): `APP_URL`, `CRON_SECRET`, `OAUTH_STATE_KEY`, `META_APP_ID`, `META_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`. The worker also needs `APP_URL` and `CRON_SECRET`.
 
-Not yet: automatic token refresh (YouTube and TikTok tokens expire; the account is marked "needs reconnect" for now), retry of failed posts, per-network caption rules, sponsored posts (Meta Ads), Google Business Profile posts.
+Not yet: retry of failed posts, per-network caption rules, sponsored posts (Meta Ads), Google Business Profile posts.

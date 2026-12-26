@@ -64,6 +64,7 @@ describe("leads rules", () => {
   it("formats minutes", () => {
     expect(fmtMinutes(null)).toBe("אין עדיין");
     expect(fmtMinutes(12)).toBe("12 דקות");
-    expect(fmtMinutes(120)).toBe("2 שעות");
+    expect(fmtMinutes(1)).toBe("דקה אחת");
+    expect(fmtMinutes(120)).toBe("שעתיים");
   });
 });

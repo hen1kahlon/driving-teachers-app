@@ -31,6 +31,11 @@ const Num = ({ n, label }: { n: number; label: string }) => (
   </div>
 );
 
+/** Wraps, so on a phone the numbers go down to the next line instead of stretching the page. */
+const Nums = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>{children}</div>
+);
+
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
@@ -48,7 +53,7 @@ export default async function DashboardPage() {
       <h1>דשבורד ניהול</h1>
       <div className="row"><Link href="/admin">חזרה לניהול</Link></div>
       <p className="muted">עודכן: {updated} (שעון ישראל). כל כניסה לדף קוראת נתונים חדשים.</p>
-      {(error || !d) && <p className="error" role="alert">לא הצלחתי לקרוא את הנתונים.</p>}
+      {(error || !d) && <p className="error" role="alert">לא הצלחנו לקרוא את הנתונים.</p>}
       {d && (
         <>
           <div className="card" role={items.length ? "alert" : "status"}>
@@ -61,18 +66,18 @@ export default async function DashboardPage() {
           </div>
           <div className="card">
             <h2>בריאות</h2>
-            <div className="row">
+            <Nums>
               <Num n={d.health.posts_failed_24h} label="פרסומים שנכשלו ב-24 שעות" />
               <Num n={d.health.posts_failed_7d} label="פרסומים שנכשלו ב-7 ימים" />
               <Num n={d.health.videos_failed_24h} label="עריכות שנכשלו ב-24 שעות" />
               <Num n={d.health.videos_failed_7d} label="עריכות שנכשלו ב-7 ימים" />
               <Num n={d.health.ocr_unreadable_7d} label="דפי הוצאות לא קריאים (7 ימים)" />
               <Num n={d.health.mail_queue_pending} label="מיילים בתור" />
-            </div>
+            </Nums>
           </div>
           <div className="card">
             <h2>מורים ומנויים</h2>
-            <div className="row">
+            <Nums>
               <Num n={d.teachers.total} label="מורים" />
               <Num n={d.teachers.active} label="מנוי פעיל" />
               <Num n={d.teachers.trial} label="בניסיון" />
@@ -81,15 +86,15 @@ export default async function DashboardPage() {
               <Num n={d.teachers.new_this_month} label="חדשים החודש" />
               <Num n={d.teachers.signed_in_7d} label="נכנסו ב-7 ימים" />
               <Num n={d.teachers.trials_ending_7d} label="ניסיון נגמר בשבוע הקרוב" />
-            </div>
+            </Nums>
           </div>
           <div className="card">
             <h2>שימוש החודש (חודש קלנדרי בישראל)</h2>
-            <div className="row">
+            <Nums>
               <Num n={d.usage.edit_minutes} label="דקות עריכה" />
               <Num n={Number(d.usage.posts_scheduled)} label="פרסומים שתוזמנו" />
               <Num n={Number(d.usage.ocr_pages)} label="דפי הוצאות שנסרקו" />
-            </div>
+            </Nums>
             <p className="muted">ספירות וסטטוסים בלבד, בלי שמות, מיילים או תוכן של מורים או תלמידים.</p>
           </div>
         </>

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
-import { SOURCE_HE, STATUS_HE, UPLOAD_ERRORS } from "@/lib/income/messages";
+import { qty } from "@/lib/he";
+import { reportBadge, SOURCE_HE, UPLOAD_ERRORS } from "@/lib/income/messages";
 import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./UploadForm";
 
@@ -15,10 +16,11 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) redirect("/login");
 
-  const { data: reports } = await supabase
+  const { data: reports, error: readErr } = await supabase
     .from("income_reports")
-    .select("id, source, status, period_start, period_end, line_count, total_amount, created_at")
+    .select("id, source, status, reviewed_at, period_start, period_end, line_count, total_amount, created_at")
     .order("created_at", { ascending: false });
+  if (readErr) throw new Error("income_read_failed"); // not "no reports yet"
 
   return (
     <main>
@@ -41,7 +43,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
         <Link key={r.id} href={`/income/${r.id}`} className="card report-row">
           <div className="row">
             <strong>{r.source ? SOURCE_HE[r.source as keyof typeof SOURCE_HE] : "קובץ לא מזוהה"}</strong>
-            <span className={`badge ${r.status}`}>{STATUS_HE[r.status as keyof typeof STATUS_HE]}</span>
+            <span className={reportBadge(r).className}>{reportBadge(r).text}</span>
           </div>
           <p className="muted">הועלה ב-{fmtDate(r.created_at)}</p>
           {r.period_start && (
@@ -51,7 +53,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
           )}
           {r.status !== "rejected" && (
             <p>
-              {r.line_count} שורות, {fmtMoney(r.total_amount)} ₪
+              {qty(r.line_count, "שורה אחת", "שורות")}, {fmtMoney(r.total_amount)} ₪
             </p>
           )}
         </Link>

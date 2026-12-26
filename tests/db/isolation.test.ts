@@ -169,6 +169,9 @@ describe("business details", () => {
       const { data } = await other.client.from("teacher_profiles").select("business_type, owner_id_enc").eq("user_id", t1.id);
       expect(data).toEqual([]);
     }
+    await t2.client.from("teacher_profiles").update({ alpha_vat_included_at: new Date().toISOString() }).eq("user_id", t1.id);
+    expect((await service().from("teacher_profiles").select("alpha_vat_included_at").eq("user_id", t1.id).single()).data!.alpha_vat_included_at).toBeNull();
+    expect((await t1.client.from("teacher_profiles").update({ alpha_vat_included_at: new Date().toISOString() }).eq("user_id", t1.id).select("alpha_vat_included_at").single()).data!.alpha_vat_included_at).not.toBeNull();
     await t2.client.from("teacher_profiles").update({ vat_period_months: 1 }).eq("user_id", t1.id);
     const { data } = await service().from("teacher_profiles").select("vat_period_months").eq("user_id", t1.id).single();
     expect(data!.vat_period_months).toBe(2);

@@ -21,7 +21,7 @@ export function supportEmail(args: { scopes: string[]; redeemedAt: string; expir
       `מתי: ${fmt(args.redeemedAt)}\n` +
       `הגישה פגה ב: ${fmt(args.expiresAt)}\n` +
       `תחומים שאישרת: ${areas}\n\n` +
-      `אם אתה לא אישרת את זה, היכנס לאפליקציה ובטל את הגישה מיד. יומן הגישה: ${args.appUrl}/support\n`,
+      `אם לא אישרת את זה, צריך להיכנס לאפליקציה ולבטל את הגישה מיד. יומן הגישה: ${args.appUrl}/support\n`,
   };
 }
 
@@ -74,7 +74,7 @@ export function emailChangeEmail(args: { changedAt: string; newHint: string; app
       `שלום,\n\nכתובת האימייל של החשבון שלך באפליקציה שונתה.\n` +
       `מתי: ${fmtNow(args.changedAt)}\n` +
       `הכתובת החדשה: ${args.newHint}\n\n` +
-      `אם אתה שינית את הכתובת, אין צורך לעשות דבר. אם לא, פנה מיד לתמיכה דרך האתר: ${args.appUrl}/support\n`,
+      `אם שינית את הכתובת, אין צורך לעשות דבר. אם לא, צריך לפנות מיד לתמיכה דרך האתר: ${args.appUrl}/support\n`,
   };
 }
 

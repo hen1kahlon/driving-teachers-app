@@ -9,6 +9,7 @@ const ERR: Record<string, string> = {
   code: "הקוד לא תקין, פג או כבר נוצל.",
   input: "הערך שנשלח לא תקין.",
   failed: "הפעולה לא הצליחה.",
+  ban: "הסימון נשמר, אבל חסימת הכניסה עצמה לא עודכנה. צריך לנסות שוב.",
   locked: "יותר מדי ניסיונות שגויים. אפשר לנסות שוב בעוד כמה דקות.",
 };
 const STATUS_HE: Record<string, string> = { trial: "ניסיון", active: "פעיל", canceled: "בוטל" };
@@ -35,6 +36,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     supabase.rpc("admin_teacher_status"),
     supabase.rpc("admin_failed_support_notifications"),
   ]);
+  // Zeros and "no failed alerts" may be shown only after they were really read.
+  if ([teachers, income, expenses, packages, grants, statuses, failedAlerts].some((r) => r.error)) throw new Error("admin_read_failed");
   const alertEmailMissing = !(process.env.ADMIN_ALERT_EMAIL ?? "").trim();
   const failed = (failedAlerts.data ?? []) as { grant_id: string; failed_since: string; error_code: string | null }[];
   const suspendedIds = new Set(((statuses.data ?? []) as { user_id: string; suspended: boolean }[]).filter((x) => x.suspended).map((x) => x.user_id));
@@ -67,6 +70,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </form>
         </div>
       )}
+      {sp.error && <p className="error" role="alert">{ERR[sp.error] ?? "משהו השתבש."}</p>}
       {sp.ended && <p className="ok" role="status">הגישה הסתיימה.</p>}
       {sp.saved && <p className="ok" role="status">נשמר.</p>}
       <div className="row">
@@ -82,7 +86,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           הקוד שהמורה מסר
           <input name="code" inputMode="numeric" autoComplete="off" placeholder="0000 0000" style={{ direction: "ltr" }} />
         </label>
-        {sp.error && <p className="error" role="alert">{ERR[sp.error] ?? "משהו השתבש."}</p>}
         <button className="btn" type="submit">פתיחת גישה</button>
       </form>
 

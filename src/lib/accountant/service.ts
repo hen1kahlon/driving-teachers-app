@@ -6,6 +6,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { selectAll } from "@/lib/supabase/select-all";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
 import { BUCKET as EXPENSE_BUCKET } from "@/lib/expenses/ingest";
+import { withAlphaVat } from "@/lib/income/alpha-vat";
 import { monthLabel, periodLabel, type Period } from "./period";
 import { summarize, toAgorot, type Category, type ExpenseInput, type IncomeLineInput, type PeriodSummary } from "./summary";
 import { CATEGORY_HE, buildWorkbook, type ExpenseDocRow, type IncomeDocRow } from "./workbook";
@@ -29,6 +30,9 @@ export type Preview = {
   summary: PeriodSummary;
   attention: Attention;
   accountantConfigured: boolean;
+  /** Whether the teacher confirmed that Alpha Drive amounts include VAT, and whether the period has such lines. */
+  alphaVatConfirmed: boolean;
+  hasAlpha: boolean;
 };
 
 type IncomeRow = IncomeLineInput & {
@@ -49,9 +53,9 @@ type ExpenseRow = ExpenseInput & {
   invoice_number_enc: string | null;
 };
 
-async function loadPeriodData(period: Period) {
+async function loadPeriodData(teacherId: string, period: Period) {
   const supabase = await createClient(); // Row Level Security: only this teacher's rows
-  const [lines, pages, { data: reviewReports }] = await Promise.all([
+  const [raw, pages, reviewReports, profile] = await Promise.all([
     selectAll<IncomeRow>(() =>
       supabase
         .from("income_lines")
@@ -65,9 +69,18 @@ async function loadPeriodData(period: Period) {
         .select("id, upload_id, status, category, doc_date, month, total_amount, vat_amount, counted, image_path, vendor_name_enc, vendor_business_id_enc, invoice_number_enc", { count: "exact" })
         .in("month", period.months),
     ),
-    supabase.from("income_reports").select("id").eq("status", "needs_review").is("reviewed_at", null),
+    selectAll<object>(() => supabase.from("income_reports").select("id", { count: "exact" }).eq("status", "needs_review").is("reviewed_at", null)),
+    supabase.from("teacher_profiles").select("full_name, accountant_email_enc, alpha_vat_included_at").eq("user_id", teacherId).maybeSingle(),
   ]);
-  return { lines, pages, reviewReportIds: new Set((reviewReports ?? []).map((r) => r.id as string)) };
+  if (profile.error || !profile.data) throw new Error("profile_read_failed");
+  const alphaVatConfirmed = profile.data.alpha_vat_included_at !== null;
+  return {
+    lines: raw.map((l) => withAlphaVat(l, alphaVatConfirmed)),
+    pages,
+    reviewReportIds: new Set(reviewReports.map((r) => r.id as string)),
+    profile: profile.data,
+    alphaVatConfirmed,
+  };
 }
 
 function attentionOf(period: Period, d: Awaited<ReturnType<typeof loadPeriodData>>): Attention {
@@ -86,14 +99,14 @@ export const attentionCount = (a: Attention) =>
   a.expensesWaiting + a.expensesUnreadable + a.expensesPossibleDuplicate + a.incomeReportsToReview + a.monthsWithoutIncome.length;
 
 export async function loadPreview(teacherId: string, period: Period): Promise<Preview> {
-  const d = await loadPeriodData(period);
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from("teacher_profiles").select("accountant_email_enc").eq("user_id", teacherId).maybeSingle();
+  const d = await loadPeriodData(teacherId, period);
   return {
     period,
     summary: summarize(period.months, d.lines, d.pages),
     attention: attentionOf(period, d),
-    accountantConfigured: Boolean(profile?.accountant_email_enc),
+    accountantConfigured: Boolean(d.profile.accountant_email_enc),
+    alphaVatConfirmed: d.alphaVatConfirmed,
+    hasAlpha: d.lines.some((l) => l.counted && l.source === "alpha_drive"),
   };
 }
 
@@ -108,18 +121,18 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
   const key = await getOrCreateDataKey(teacherId);
   const svc = createServiceClient();
   const supabase = await createClient();
-  const d = await loadPeriodData(period);
+  const d = await loadPeriodData(teacherId, period);
   const att = attentionOf(period, d);
-
-  const { data: profile } = await supabase.from("teacher_profiles").select("full_name").eq("user_id", teacherId).maybeSingle();
   const files: Record<string, Uint8Array> = {};
 
   // Income: originals of every report that has counted lines in the period, and the document rows.
   const counted = d.lines.filter((l) => l.counted);
   const reportIds = [...new Set(counted.map((l) => l.report_id))];
   if (reportIds.length) {
-    const { data: reports } = await supabase.from("income_reports").select("id, source, period_start, period_end, file_path").in("id", reportIds);
-    for (const r of reports ?? []) {
+    const { data: reports, error: reportsErr } = await supabase.from("income_reports").select("id, source, period_start, period_end, file_path").in("id", reportIds);
+    // A package with a missing original must not look complete.
+    if (reportsErr || reports.length !== reportIds.length) throw new Error("reports_read_failed");
+    for (const r of reports) {
       if (!r.file_path) continue;
       const { data: blob, error } = await svc.storage.from("income-reports").download(r.file_path);
       if (error || !blob) throw new Error("storage_failed");
@@ -171,7 +184,7 @@ export async function buildPackage(teacherId: string, period: Period): Promise<{
   }
 
   const summary = summarize(period.months, d.lines, d.pages);
-  const workbook = await buildWorkbook({ period, summary, incomeDocs, expenseDocs, teacherName: profile?.full_name ?? "" });
+  const workbook = await buildWorkbook({ period, summary, incomeDocs, expenseDocs, teacherName: d.profile.full_name, alphaVatFromTotal: d.alphaVatConfirmed && counted.some((l) => l.source === "alpha_drive") });
   files[`סיכום ${periodLabel(period)}.xlsx`] = new Uint8Array(workbook);
 
   const zip = zipSync(files, { level: 1 });
