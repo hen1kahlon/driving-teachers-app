@@ -18,3 +18,10 @@ describe("video upload rules", () => {
     expect(r.ok && r.title.length).toBe(120);
   });
 });
+
+it("says so when a video waits for more than an hour", async () => {
+  const { waitsLong } = await import("@/lib/video/rules");
+  const now = Date.parse("2026-12-26T12:00:00Z");
+  expect(waitsLong("2026-12-26T11:30:00+00:00", now)).toBe(false);
+  expect(waitsLong("2026-12-26T10:59:00+00:00", now)).toBe(true);
+});

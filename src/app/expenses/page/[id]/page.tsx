@@ -7,6 +7,7 @@ import { PAGE_COLUMNS, fmtDay, fmtMoney, signedInTeacher, toViews, type PageRow,
 import { createClient } from "@/lib/supabase/server";
 import { deletePage, resolveDuplicate } from "./actions";
 import { ManualForm } from "./ManualForm";
+import { VatForm } from "./VatForm";
 
 function Fields({ p }: { p: PageView }) {
   const rows: [string, React.ReactNode][] = [
@@ -17,6 +18,7 @@ function Fields({ p }: { p: PageView }) {
     ["סכום כולל מע\"מ", p.total_amount !== null ? <span className="amount">{fmtMoney(p.total_amount)} ₪</span> : null],
     ["מע\"מ", p.vat_amount !== null ? <span className="amount">{fmtMoney(p.vat_amount)} ₪</span> : null],
     ["מספר חשבונית / קבלה", p.invoiceNumber],
+    ["מספר הקצאה", p.allocationNumber],
     ["מספר עסקה", p.transactionNumber],
     ["סיווג", p.category ? CATEGORY_HE[p.category] : null],
     ["מספר רכב", p.vehicle],
@@ -40,6 +42,7 @@ function Fields({ p }: { p: PageView }) {
 
 const ERR_HE: Record<string, string> = {
   save: "השינוי לא נשמר. אפשר לנסות שוב.",
+  allocation: "מספר הקצאה הוא בן 9 ספרות. אפשר לתקן, או להשאיר ריק.",
   delete: "המחיקה לא הצליחה, והעמוד עוד כאן. אפשר לנסות שוב.",
 };
 
@@ -158,6 +161,8 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
           <ManualForm pageId={p.id} initial={initial} submitLabel="שמירת התיקון" />
         </details>
       )}
+
+      {p.status === "accepted" && <VatForm p={p} />}
 
       <ConfirmDelete label="מחיקת העמוד" warning={KEEP_BY_LAW}>
         <form action={deletePage.bind(null, p.id)}>

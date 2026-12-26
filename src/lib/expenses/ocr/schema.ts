@@ -21,6 +21,7 @@ export const extractionSchema = z.object({
   vat_amount: z.number().nullable().describe("VAT amount as printed; 0 if the document says it is exempt from VAT; null if not printed"),
   amount_before_vat: z.number().nullable(),
   invoice_number: z.string().nullable().describe("invoice or receipt number (מס' חשבונית / קבלה)"),
+  allocation_number: z.string().nullable().describe("Tax Authority allocation number (מספר הקצאה), 9 digits, only when printed with that title; otherwise null"),
   transaction_number: z.string().nullable().describe("card transaction or reference number (מס' עסקה / אסמכתא), or null"),
   category: z.enum(CATEGORIES).describe("fuel = fuel station; parts = garage, spare parts, tyres, repairs; insurance; other"),
   vehicle_number: z.string().nullable().describe("vehicle licence plate printed on the document, as printed, or null"),

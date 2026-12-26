@@ -5,7 +5,7 @@ import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_HE, POST_STATUS_HE, postErrorText, type Platform } from "@/lib/social/platforms";
 import { goesSoon, keepLines } from "@/lib/video/retention";
-import { isFileProblem, STATUS_HE, workErrorText } from "@/lib/video/rules";
+import { isFileProblem, STATUS_HE, waitsLong, workErrorText } from "@/lib/video/rules";
 import { Approve } from "./Approve";
 import { CancelPost, Publish, ResolvePost } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
@@ -19,7 +19,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [{ data: v, error: e1 }, { data: prof, error: e2 }, { data: allAccounts, error: e3 }, { data: posts, error: e4 }] = await Promise.all([
-    supabase.from("videos").select("id, title, status, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at").eq("id", id).maybeSingle(),
+    supabase.from("videos").select("id, title, status, updated_at, style, visuals, transcript, end_name, end_city, end_phone, error_code, edited_path, raw_expires_at, raw_deleted_at, edited_expires_at").eq("id", id).maybeSingle(),
     supabase.from("teacher_profiles").select("full_name, phone").maybeSingle(),
     supabase.from("social_accounts").select("id, platform, display_name, status"),
     supabase.from("video_posts").select("id, account_id, scheduled_at, status, error_code").eq("video_id", id).order("scheduled_at"),
@@ -35,7 +35,9 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       <TestBanner />
       <h1>{v.title || "סרטון"}</h1>
       <p><strong>{STATUS_HE[status]}</strong></p>
-      {QUEUED.includes(v.status) && <p className="notice">הסרטון שמור ומחכה בתור. העבודה עליו עוד לא התחילה, ואפשר לצאת מהדף ולחזור אחר כך.</p>}
+      {QUEUED.includes(v.status) && (waitsLong(v.updated_at)
+        ? <p className="warn">הסרטון שמור, אבל העריכה עוד לא התחילה לעבוד עליו, וזה לוקח יותר מהרגיל. לא צריך להעלות אותו שוב: הוא יטופל ברגע שהעריכה תחזור לפעול.</p>
+        : <p className="notice">הסרטון שמור ומחכה בתור. העבודה עליו עוד לא התחילה, ואפשר לצאת מהדף ולחזור אחר כך.</p>)}
       {WORKING.includes(v.status) && <p className="notice">העבודה מתבצעת ברקע. אפשר לצאת מהדף ולחזור אחר כך.</p>}
       {keepLines(v, posts ?? []).map((line) => <p key={line} className={goesSoon(v, posts ?? []) ? "warn" : "muted"}>{line}</p>)}
       {v.status === "failed" && <p className="warn">{workErrorText(v.error_code)}</p>}

@@ -8,6 +8,7 @@ import { logEvent } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { isOpen } from "@/lib/tax/deadlines";
 import { loadDeadlines } from "@/lib/tax/load";
+import { loadVatReport } from "@/lib/tax/load-vat";
 
 /** The browser only names a deadline; the period itself comes from the teacher's own list. */
 async function findDeadline(formData: FormData) {
@@ -22,7 +23,12 @@ export async function markFiled(formData: FormData) {
   const { teacherId, d } = await findDeadline(formData);
   if (!d || !isOpen(d, israelToday())) redirect("/deadlines");
   const supabase = await createClient();
-  const { error } = await supabase.from("tax_filings").insert({ teacher_id: teacherId, kind: d.kind, period_start: d.periodStart, period_end: d.periodEnd });
+  // The numbers as they are now are kept with the mark, so a later change in the documents can be noticed.
+  // A mark without them is still fine: the teacher may have filed with their own numbers.
+  const vat = d.kind === "vat" ? await loadVatReport(teacherId, d.periodEnd.slice(0, 7)).catch(() => null) : null;
+  const confirmation = String(formData.get("confirmation") ?? "").trim();
+  const figures = vat && vat.report.blockers.length === 0 ? { ...vat.report.figures, confirmation: /^\d{1,20}$/.test(confirmation) ? confirmation : null } : null;
+  const { error } = await supabase.from("tax_filings").insert({ teacher_id: teacherId, kind: d.kind, period_start: d.periodStart, period_end: d.periodEnd, figures });
   // 23505: already marked, for example by a second tap.
   if (error && error.code !== "23505") {
     logEvent({ event: "tax.mark_filed", status: "db_failed", code: error.code });
@@ -30,6 +36,7 @@ export async function markFiled(formData: FormData) {
   }
   revalidatePath("/deadlines");
   revalidatePath("/home");
+  revalidatePath("/vat");
   redirect("/deadlines");
 }
 
