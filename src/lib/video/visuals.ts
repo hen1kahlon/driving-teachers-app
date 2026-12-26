@@ -3,32 +3,36 @@
 import type { Word } from "./words";
 
 export type SignId = "stop" | "yield" | "no_entry" | "crosswalk" | `speed_${number}`;
-export type SceneId = "crosswalk" | "intersection";
+export type SceneId = "crosswalk" | "intersection" | "stop" | "lane_change";
 export type Visual = { kind: "sign"; id: SignId; start: number; end: number } | { kind: "scene"; id: SceneId; start: number; end: number };
 
 export const SIGN_SECONDS = 3.5;
-export const SCENE_SECONDS = 4;
+/** How long each animation plays. The drawing in scenes.ts is timed to it. */
+export const SCENE_SECONDS: Record<SceneId, number> = { crosswalk: 5.2, intersection: 4, stop: 5.2, lane_change: 7 };
 export const MAX_VISUALS = 6;
 export const SPEEDS = [30, 40, 50, 60, 70, 80, 90, 100, 110];
 
 /** Hebrew word without punctuation and without a one-letter prefix (ה, ב, ל, ו, ש, מ, כ). */
 const norm = (w: string) => w.replace(/[^\p{L}\p{N}]/gu, "");
-const strip = (w: string) => (/^[הבלושמכ]/.test(w) && w.length > 3 ? w.slice(1) : w);
+// "לעצור" is the verb "to stop", not the stop sign, so it stays whole.
+const strip = (w: string) => (/^[הבלושמכ]/.test(w) && w.length > 3 && w !== "לעצור" ? w.slice(1) : w);
 // A word matches a keyword as it is, or without its one-letter prefix (ב+צומת, ה+מעבר).
 const is = (tok: string, kw: string) => tok === kw || strip(tok) === kw;
 
 type Rule = { phrase: string[]; visual: (words: string[]) => Omit<Visual, "start" | "end"> | null; seconds: number };
 
+const scene = (id: SceneId, ...phrases: string[][]): Rule[] => phrases.map((phrase) => ({ phrase, visual: () => ({ kind: "scene", id }), seconds: SCENE_SECONDS[id] }));
+
 const RULES: Rule[] = [
-  { phrase: ["תמרור", "עצור"], visual: () => ({ kind: "sign", id: "stop" }), seconds: SIGN_SECONDS },
+  ...scene("stop", ["תמרור", "עצור"], ["עצירה", "מלאה"]),
   { phrase: ["עצור"], visual: () => ({ kind: "sign", id: "stop" }), seconds: SIGN_SECONDS },
   { phrase: ["זכות", "קדימה"], visual: () => ({ kind: "sign", id: "yield" }), seconds: SIGN_SECONDS },
   { phrase: ["תן", "זכות"], visual: () => ({ kind: "sign", id: "yield" }), seconds: SIGN_SECONDS },
   { phrase: ["אין", "כניסה"], visual: () => ({ kind: "sign", id: "no_entry" }), seconds: SIGN_SECONDS },
-  { phrase: ["מעבר", "חציה"], visual: () => ({ kind: "scene", id: "crosswalk" }), seconds: SCENE_SECONDS },
-  { phrase: ["הולכי", "רגל"], visual: () => ({ kind: "scene", id: "crosswalk" }), seconds: SCENE_SECONDS },
-  { phrase: ["צומת"], visual: () => ({ kind: "scene", id: "intersection" }), seconds: SCENE_SECONDS },
-  { phrase: ["הצטלבות"], visual: () => ({ kind: "scene", id: "intersection" }), seconds: SCENE_SECONDS },
+  // Transcription writes both חציה and חצייה.
+  ...scene("crosswalk", ["מעבר", "חציה"], ["מעבר", "חצייה"], ["מעברי", "חציה"], ["מעברי", "חצייה"], ["הולכי", "רגל"]),
+  ...scene("lane_change", ["מחליפים", "נתיב"], ["מחליף", "נתיב"], ["להחליף", "נתיב"], ["החלפת", "נתיב"], ["לעבור", "נתיב"], ["עוברים", "נתיב"], ["שטח", "המת"], ["שטח", "מת"]),
+  ...scene("intersection", ["צומת"], ["הצטלבות"]),
 ];
 
 /** "מהירות מותרת 50": the number after the word "מהירות" (within 4 words) if it is a real speed limit. */

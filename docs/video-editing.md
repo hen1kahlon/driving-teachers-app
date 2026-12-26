@@ -37,8 +37,8 @@ Setup still needed from Hen: `setup-guide-he.md`.
 ## המחשות (stage 3ג)
 
 While rendering, the worker adds illustrations from what is said (`src/lib/video/visuals.ts`, pure and tested), unless the teacher turns it off:
-- **Road signs** (stop, yield, no entry, pedestrian crossing, speed limits 30–110 when "מהירות" is followed by the number): drawn as simple SVG (`signs.ts`). **Any PNG in `worker/assets/signs/<id>.png` (for example `stop.png`, `speed_50.png`) replaces our drawing**, so the teacher's official sign board can be used. Not drawn by us because accuracy matters: the rest of the sign board, until Hen sends it.
-- **Situation animations** (top view, 4 s, drawn frame by frame, `scenes.ts`): pedestrian crossing (car stops, person crosses) and intersection (the car with priority passes, the other waits). Triggered by "מעבר חציה", "הולכי רגל", "צומת", "הצטלבות".
+- **Road signs** (stop when only "עצור" is said, yield, no entry, pedestrian crossing, speed limits 30–110 when "מהירות" is followed by the number): drawn as simple SVG (`signs.ts`). **Any PNG in `worker/assets/signs/<id>.png` (for example `stop.png`, `speed_50.png`) replaces our drawing**, so the teacher's official sign board can be used. Not drawn by us because accuracy matters: the rest of the sign board, until Hen sends it.
+- **Situation animations** (top view, 4 to 7 s, drawn frame by frame with a short caption for each stage, `scenes.ts`): full stop at a stop sign ("תמרור עצור", "עצירה מלאה"), lane change with mirror, signal and blind spot ("מחליפים נתיב", "החלפת נתיב", "שטח מת"), pedestrian crossing ("מעבר חציה" in both spellings, "הולכי רגל") and intersection ("צומת", "הצטלבות"). They have transparent round corners, and fade in and out.
 - One illustration at a time at the top of the frame, at most 6 per video, the same one not repeated within 6 s.
 - Adding a sign or scene: a rule in `visuals.ts` + a drawing in `signs.ts` / `scenes.ts`.
 

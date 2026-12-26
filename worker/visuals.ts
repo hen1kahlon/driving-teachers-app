@@ -1,26 +1,25 @@
-// Prepares the files for the illustrations of one video: PNGs for signs, MP4 clips for scenes.
+// Prepares the files for the illustrations of one video: PNGs for signs, clips with transparent corners for scenes.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import sharp from "sharp";
 import type { Overlay } from "../src/lib/video/ffmpeg";
-import { drawScene, SCENE_SIZE } from "../src/lib/video/scenes";
+import { drawScene, SCENE_SIZE, type SceneSigns } from "../src/lib/video/scenes";
 import { signSvg } from "../src/lib/video/signs";
-import { SCENE_SECONDS, type Visual } from "../src/lib/video/visuals";
+import { SCENE_SECONDS, type SceneId, type SignId, type Visual } from "../src/lib/video/visuals";
 
 const ASSETS = process.env.SIGNS_DIR || "./worker/assets/signs";
 
-async function signPng(id: string, to: string, svg: string) {
+async function signImage(id: SignId): Promise<Buffer> {
   const own = join(ASSETS, `${id}.png`); // the teacher's own official sign wins over our drawing
-  if (existsSync(own)) await writeFile(to, await readFile(own));
-  else await writeFile(to, await sharp(Buffer.from(svg)).png().toBuffer());
+  return existsSync(own) ? readFile(own) : sharp(Buffer.from(signSvg(id))).png().toBuffer();
 }
 
-async function sceneClip(id: "crosswalk" | "intersection", seconds: number, to: string) {
+async function sceneClip(id: SceneId, seconds: number, to: string, signs: SceneSigns) {
   const fps = 30, frames = Math.round(seconds * fps);
-  const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", to]);
+  const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "qtrle", "-pix_fmt", "argb", to]);
   const done = new Promise<void>((res, rej) => {
     ff.on("error", () => rej(new Error("scene_failed")));
     ff.on("close", (c) => (c === 0 ? res() : rej(new Error("scene_failed"))));
@@ -30,7 +29,7 @@ async function sceneClip(id: "crosswalk" | "intersection", seconds: number, to: 
   const canvas = createCanvas(SCENE_SIZE, SCENE_SIZE);
   const ctx = canvas.getContext("2d");
   for (let f = 0; f < frames; f++) {
-    drawScene(ctx, id, f / fps, seconds);
+    drawScene(ctx, id, f / fps, seconds, signs);
     const buf = Buffer.from(ctx.getImageData(0, 0, SCENE_SIZE, SCENE_SIZE).data.buffer);
     // If ffmpeg stopped, "drain" never comes: `done` ends the wait.
     if (!ff.stdin.write(buf)) await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), done]);
@@ -41,14 +40,17 @@ async function sceneClip(id: "crosswalk" | "intersection", seconds: number, to: 
 
 export async function prepareOverlays(visuals: Visual[], dir: string): Promise<Overlay[]> {
   const out: Overlay[] = [];
+  const signs: SceneSigns = {};
+  if (visuals.some((v) => v.kind === "scene")) GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts"); // for the words inside the animations
+  if (visuals.some((v) => v.kind === "scene" && v.id === "stop")) signs.stop = await loadImage(await signImage("stop"));
   for (const [i, v] of visuals.entries()) {
     if (v.kind === "sign") {
       const file = join(dir, `s${i}.png`);
-      await signPng(v.id, file, signSvg(v.id));
+      await writeFile(file, await signImage(v.id));
       out.push({ file, start: v.start, end: v.end, kind: "image" });
     } else {
-      const file = join(dir, `c${i}.mp4`);
-      await sceneClip(v.id, SCENE_SECONDS, file); // always the full animation; it is simply cut off if the video ends first
+      const file = join(dir, `c${i}.mov`);
+      await sceneClip(v.id, SCENE_SECONDS[v.id], file, signs); // always the full animation; it is simply cut off if the video ends first
       out.push({ file, start: v.start, end: v.end, kind: "clip" });
     }
   }
