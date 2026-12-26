@@ -88,7 +88,7 @@ describe("workbook", () => {
       summary,
       teacherName: "מורה לדוגמה",
       incomeDocs: [{ date: "2026-11-03", docType: "קבלה", docNumber: "1001", beforeVat: 10000, vat: 1800, total: 11800, isCredit: false, source: "עדי מובייל" }],
-      expenseDocs: [{ date: "2026-11-05", month: "2026-11-01", vendor: "תחנת דלק לדוגמה", vendorBusinessId: "512345678", invoiceNumber: "77", category: "fuel", beforeVat: 20000, vat: 3600, total: 23600, file: "2026-11/2026-11-05_דלק_236.00_1.jpg" }],
+      expenseDocs: [{ date: "2026-11-05", month: "2026-11-01", vendor: "תחנת דלק לדוגמה", vendorBusinessId: "512345678", invoiceNumber: "77", category: "fuel", beforeVat: 20000, vat: 3600, total: 23600, file: "2026-11/2026-11-05_דלק_236.00_1.jpg", original: "x" }],
     });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);

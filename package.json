@@ -12,6 +12,7 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "ocr:benchmark": "tsx scripts/ocr-benchmark.ts",
     "worker": "tsx --env-file=.env.worker worker/edit-worker.ts",
+    "setup:keys": "tsx scripts/setup-keys.ts",
     "worker:check": "tsx --env-file=.env.worker worker/check.ts",
     "edit:file": "tsx --env-file=.env.worker worker/edit-file.ts",
     "transcribe:compare": "tsx --env-file=.env.worker worker/compare-transcribe.ts"

@@ -12,7 +12,7 @@ Captions: Hebrew order is set in the style and at the start of each line, lines 
 
 Faults the teacher can understand (`WORK_ERRORS` in `rules.ts`): no sound in the file, no speech, too long, broken length, work that stopped. When the file itself is the problem no edit button is shown, because a retry gives the same result. A fault of the transcription service gives the minutes back.
 
-Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription, a real worker server, the Heebo font.
+Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription.
 
 ## Transcription services
 
@@ -23,7 +23,9 @@ Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the t
 
 ## Where it runs
 - Hen's computer for now: double-click `worker/start.cmd`. It checks everything first (`npm run worker:check`) and works while the window is open.
-- A server before the pilot: `worker/install-server.sh` on Ubuntu 24.04. It installs, runs as a user without rights and starts again by itself. Tried on 2026-12-26 in a clean Ubuntu container, without the system service itself.
+- A server before the pilot: `worker/install-server.sh` on Ubuntu 24.04. It installs, runs as a user without rights and starts again by itself. Tried on 2026-12-26 on a clean Ubuntu 24.04 with its real system service: it edited a video, came back by itself after it was killed, and after a restart of the server.
+- The Heebo font is in `worker/fonts` (SIL Open Font License, `OFL.txt`).
+- `setup-keys.cmd` (`scripts/setup-keys.ts`) puts the owner's keys in Vercel and in `.env.worker`.
 - Settings: `.env.worker.example`.
 
 Not yet: publishing (3ג), background music, b-roll, other aspect ratios, preview of captions before rendering.

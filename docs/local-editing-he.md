@@ -6,7 +6,7 @@
 
 ## הכנה, פעם אחת
 1. ב-PowerShell מתקינים: `winget install OpenJS.NodeJS.LTS`, אחריו `winget install Gyan.FFmpeg`, ואחריו `winget install Git.Git`. סוגרים ופותחים מחדש.
-2. הגופן, מפתח התמלול וקובץ `.env.worker`: לפי `setup-guide-he.md`, חלק 4. כאן לא צריך את המפתח של Supabase.
+2. מפתח התמלול וקובץ `.env.worker`: לפי `setup-guide-he.md`, חלק 4. כאן לא צריך את המפתח של Supabase.
 
 ## כל פעם שרוצים לערוך
 מתוך תיקיית הפרויקט:

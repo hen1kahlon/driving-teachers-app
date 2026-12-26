@@ -23,7 +23,6 @@ id "$RUN_AS" >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone --depth 1 "$REPO" "$DIR"; fi
 # The code belongs to root: the worker can read it and cannot change it.
 (cd "$DIR" && npm ci --no-audit --no-fund)
-mkdir -p "$DIR/worker/fonts"
 
 if [ ! -f "$SETTINGS" ]; then
   cp "$DIR/.env.worker.example" "$SETTINGS"
@@ -60,5 +59,5 @@ if grep -q '^SUPABASE_SECRET_KEY=.' "$SETTINGS"; then
   systemctl restart teachers-worker
   echo "Updated and running."
 else
-  echo "Installed. Next: 1) copy the Heebo font files to $DIR/worker/fonts  2) nano $SETTINGS  3) systemctl start teachers-worker"
+  echo "Installed. Next: 1) nano $SETTINGS  2) systemctl start teachers-worker"
 fi
