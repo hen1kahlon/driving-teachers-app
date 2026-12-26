@@ -10,6 +10,8 @@ import { Approve } from "./Approve";
 import { CancelPost, Publish, ResolvePost } from "./Publish";
 import { VideoEditor } from "./VideoEditor";
 
+export const metadata = { title: "סרטון" };
+
 const QUEUED = ["uploaded", "render_queued"];
 const WORKING = ["transcribing", "rendering"];
 

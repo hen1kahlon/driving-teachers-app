@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
 import { approvePackage, sendPackage } from "./actions";
 
+export const metadata = { title: "חבילה לרואה החשבון" };
+
 export const maxDuration = 300; // a package reads every document of the period, twice: clean and original
 
 const ERRORS: Record<string, string> = {

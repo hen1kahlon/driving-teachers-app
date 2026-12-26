@@ -9,6 +9,8 @@ import { deletePage, resolveDuplicate } from "./actions";
 import { ManualForm } from "./ManualForm";
 import { VatForm } from "./VatForm";
 
+export const metadata = { title: "מסמך הוצאה" };
+
 function Fields({ p }: { p: PageView }) {
   const rows: [string, React.ReactNode][] = [
     ["ספק", p.vendor],
@@ -43,6 +45,7 @@ function Fields({ p }: { p: PageView }) {
 const ERR_HE: Record<string, string> = {
   save: "השינוי לא נשמר. אפשר לנסות שוב.",
   allocation: "מספר הקצאה הוא בן 9 ספרות. אפשר לתקן, או להשאיר ריק.",
+  invoice: "מספר העוסק של הספק הוא בן 9 ספרות, ומספר החשבונית עד 40 תווים. אפשר לתקן, או להשאיר ריק.",
   delete: "המחיקה לא הצליחה, והעמוד עוד כאן. אפשר לנסות שוב.",
 };
 

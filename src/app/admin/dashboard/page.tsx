@@ -3,6 +3,8 @@ import { TestBanner } from "@/components/TestBanner";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
 
+export const metadata = { title: "דשבורד ניהול" };
+
 export type Dashboard = {
   attention: { gates_open: string[]; failed_alerts: number; email_notices_failed: number; posts_unknown: number; uploads_stuck: number; support_open: number; near_quota: number };
   health: { posts_failed_24h: number; posts_failed_7d: number; videos_failed_24h: number; videos_failed_7d: number; ocr_unreadable_7d: number; mail_queue_pending: number };

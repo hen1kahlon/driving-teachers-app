@@ -6,12 +6,12 @@ import { withAlphaVat } from "@/lib/income/alpha-vat";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getOrCreateDataKey } from "@/lib/teacher-secrets";
-import { advanceFigures, buildVatReport, type VatExpense, type VatFigures, type VatIncome, type VatReport, type VatShares } from "./vat-report";
+import { advanceFigures, buildVatReport, incomeGaps, type VatExpense, type VatFigures, type VatIncome, type VatReport, type VatShares } from "./vat-report";
 
 type PageRow = {
   id: string; status: string; category: Category | null; document_type: string | null; doc_date: string | null; month: string;
   total_amount: string | null; vat_amount: string | null; flags: string[]; vat_share: VatExpense["share"]; is_equipment: boolean;
-  allocation_number_enc: string | null; vendor_name_enc: string | null;
+  allocation_number_enc: string | null; vendor_name_enc: string | null; vendor_business_id_enc: string | null; invoice_number_enc: string | null;
 };
 type IncomeRow = VatIncome & { id: number; report_id: string };
 
@@ -23,6 +23,7 @@ export type LoadedVat = {
   report: VatReport;
   info: Map<string, VatExpenseInfo>;
   shares: VatShares;
+  gaps: { months: string[]; until: string | null };
   detailed: "yes" | "no" | "unknown";
   /** null: the advance is not set by a rate. blocked: some income of its period is not clear yet. */
   advance: { period: Period; rate: number; blocked: boolean; turnover: number; advance: number } | null;
@@ -54,13 +55,16 @@ export async function loadVatReport(teacherId: string, month: string): Promise<L
     selectAll<PageRow>(() =>
       supabase
         .from("expense_pages")
-        .select("id, status, category, document_type, doc_date, month, total_amount, vat_amount, flags, vat_share, is_equipment, allocation_number_enc, vendor_name_enc", { count: "exact" })
+        .select("id, status, category, document_type, doc_date, month, total_amount, vat_amount, flags, vat_share, is_equipment, allocation_number_enc, vendor_name_enc, vendor_business_id_enc, invoice_number_enc", { count: "exact" })
         .in("month", period.months),
     ),
     selectAll<{ id: string }>(() => supabase.from("income_reports").select("id", { count: "exact" }).eq("status", "needs_review").is("reviewed_at", null)),
     supabase.from("tax_filings").select("figures").eq("teacher_id", teacherId).eq("kind", "vat").lte("period_start", period.start).gte("period_end", period.end).limit(1).maybeSingle(),
   ]);
   if (filing.error) throw new Error("vat_filing_read_failed");
+  const reportIds = [...new Set(raw.filter((l) => l.doc_date >= period.start && l.doc_date <= period.end).map((l) => l.report_id))];
+  const covers = reportIds.length ? await supabase.from("income_reports").select("period_end").in("id", reportIds.slice(0, 100)) : { data: [], error: null };
+  if (covers.error) throw new Error("vat_reports_read_failed");
 
   const confirmed = p.alpha_vat_included_at !== null;
   const lines = raw.map((l) => withAlphaVat(l, confirmed));
@@ -79,6 +83,7 @@ export async function loadVatReport(teacherId: string, month: string): Promise<L
     expenses: pages.map((e) => ({
       id: e.id, status: e.status, category: e.category, documentType: e.document_type, docDate: e.doc_date, total: e.total_amount, vat: e.vat_amount,
       flags: e.flags, share: e.vat_share, isEquipment: e.is_equipment, hasAllocation: e.allocation_number_enc !== null,
+      hasInvoiceDetails: e.vendor_business_id_enc !== null && e.invoice_number_enc !== null,
     })),
   });
 
@@ -95,5 +100,6 @@ export async function loadVatReport(teacherId: string, month: string): Promise<L
     vendor: key ? decField(key, teacherId, e.id, "vendor", e.vendor_name_enc) : null,
     docDate: e.doc_date, month: e.month, category: e.category, total: e.total_amount, vat: e.vat_amount,
   }]));
-  return { period, report, info, shares: p.vat_shares as VatShares, detailed: p.vat_detailed, advance, filed: filing.data ? { figures: filing.data.figures as FiledFigures | null } : null };
+  const gaps = incomeGaps(period.months, period.end, income, covers.data.map((r) => r.period_end as string | null));
+  return { period, report, info, gaps, shares: p.vat_shares as VatShares, detailed: p.vat_detailed, advance, filed: filing.data ? { figures: filing.data.figures as FiledFigures | null } : null };
 }

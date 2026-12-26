@@ -28,6 +28,7 @@ A video that waits in the queue for more than an hour says so on its page (`wait
 - A server before the pilot: `worker/install-server.sh` on Ubuntu 24.04. It installs, runs as a user without rights and starts again by itself. Tried on 2026-12-26 on a clean Ubuntu 24.04 with its real system service: it edited a video, came back by itself after it was killed, and after a restart of the server.
 - The Heebo font is in `worker/fonts` (SIL Open Font License, `OFL.txt`).
 - `setup-keys.cmd` (`scripts/setup-keys.ts`) puts the owner's keys in Vercel and in `.env.worker`.
+- `setup-video.cmd` (the same script with `--video`) asks only for the database key and one transcription key, needs no Vercel sign-in, and then starts the worker.
 - Settings: `.env.worker.example`.
 
 Not yet: publishing (3ג), background music, b-roll, other aspect ratios, preview of captions before rendering.

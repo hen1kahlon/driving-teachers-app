@@ -245,7 +245,9 @@ async function fillPackage(teacherId: string, period: Period, key: Buffer, zip: 
   if (uploads.length !== uploadIds.length) throw new Error("uploads_read_failed");
   const byId = new Map(uploads.map((u) => [u.id, u]));
   await inOrder([...firstName], ([uploadId]) => open(EXPENSE_BUCKET, byId.get(uploadId)!.file_path, `expense_file:${uploadId}`), async ([uploadId, name], bytes) => {
-    const file = `מסמכי הוצאות - מקור/${name}.${originalExtension(bytes, byId.get(uploadId)!.file_kind)}`;
+    // Named after its document, or by the number of documents in it: the first one's name would hide the others.
+    const inside = uploadOf.filter((u) => u === uploadId).length;
+    const file = `מסמכי הוצאות - מקור/${inside > 1 ? `${name.split("/")[0]}/קובץ עם ${inside} מסמכים (${uploadId.slice(0, 6)})` : name}.${originalExtension(bytes, byId.get(uploadId)!.file_kind)}`;
     await zip.add(file, bytes);
     originals.set(uploadId, file);
   });

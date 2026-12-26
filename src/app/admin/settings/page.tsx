@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
 import { saveSettings } from "../actions";
 
+export const metadata = { title: "הגדרות כלליות" };
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const sp = await searchParams;
   await requireAdmin();

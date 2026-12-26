@@ -13,6 +13,7 @@
     "ocr:benchmark": "tsx scripts/ocr-benchmark.ts",
     "worker": "tsx --env-file=.env.worker worker/edit-worker.ts",
     "setup:keys": "tsx scripts/setup-keys.ts",
+    "setup:video": "tsx scripts/setup-keys.ts --video",
     "worker:check": "tsx --env-file=.env.worker worker/check.ts",
     "edit:file": "tsx --env-file=.env.worker worker/edit-file.ts",
     "transcribe:compare": "tsx --env-file=.env.worker worker/compare-transcribe.ts"

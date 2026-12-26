@@ -6,6 +6,8 @@ import { signedInTeacher } from "@/lib/expenses/view";
 import { scanMonthChoices } from "@/lib/scan/month";
 import { ScanExpenses } from "./ScanExpenses";
 
+export const metadata = { title: "צילום קבלות" };
+
 export default async function ScanPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month } = await searchParams;
   const teacherId = await signedInTeacher();

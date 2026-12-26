@@ -3,7 +3,8 @@ import "./globals.css";
 import { SupportNotice } from "@/components/SupportNotice";
 
 export const metadata: Metadata = {
-  title: "אפליקציה למורי נהיגה",
+  title: { default: "אפליקציה למורי נהיגה", template: "%s | מורי נהיגה" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
   description: "ניהול הכנסות והוצאות למורי נהיגה, וחבילה מסודרת לרואה החשבון",
 };
 

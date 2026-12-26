@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addMonthsToDay, advanceFigures, buildVatReport, judgeExpense, toShekels, type VatExpense, type VatIncome } from "@/lib/tax/vat-report";
+import { addMonthsToDay, advanceFigures, buildVatReport, incomeGaps, judgeExpense, toShekels, type VatExpense, type VatIncome } from "@/lib/tax/vat-report";
 
 const today = "2027-01-05";
 const doc = (o: Partial<VatExpense> = {}): VatExpense => ({
   id: "a", status: "accepted", category: "fuel", documentType: "tax_invoice", docDate: "2026-12-10", total: "118.00", vat: "18.00",
-  flags: [], share: null, isEquipment: false, hasAllocation: false, ...o,
+  flags: [], share: null, isEquipment: false, hasAllocation: false, hasInvoiceDetails: true, ...o,
 });
 const sale = (o: Partial<VatIncome> = {}): VatIncome => ({ doc_date: "2026-11-10", source: "adi_mobile", amount: "236.00", vat: "36.00", amount_before_vat: "200.00", counted: true, ...o });
 const build = (o: Partial<Parameters<typeof buildVatReport>[0]> = {}) =>
@@ -29,6 +29,26 @@ describe("how much VAT of an expense is deducted", () => {
     expect(ask({ docDate: null })).toEqual({ ask: "no_date" });
     expect(ask({ flags: ["vat_mismatch"] })).toEqual({ ask: "vat_mismatch" });
     expect(ask({ docDate: "2025-12-20", total: "20000", vat: "3050.85" })).not.toHaveProperty("why", null);
+  });
+
+  it("asks for the supplier's number and the invoice number before it deducts", () => {
+    const at = (o: Partial<VatExpense>) => judgeExpense(doc({ hasInvoiceDetails: false, ...o }), { fuel: "full" }, today);
+    expect(at({})).toEqual({ ask: "invoice_details" });
+    expect(at({ share: "none" })).toEqual({ claim: 0, why: "teacher_none" });
+    expect(at({ documentType: "receipt" })).toEqual({ claim: 0, why: "not_invoice" });
+    expect(at({ documentType: "credit_note", total: "-118", vat: "-18" })).toEqual({ claim: -1800, why: null });
+  });
+
+  it("counts a report whose end is unknown as reaching the end", () => {
+    expect(incomeGaps(["2026-11-01"], "2026-11-30", [sale()], ["2026-11-10", null]).until).toBeNull();
+  });
+
+  it("notices income that may be missing", () => {
+    const months = ["2026-11-01", "2026-12-01"];
+    expect(incomeGaps(months, "2026-12-31", [sale({ doc_date: "2026-12-10" })], ["2026-12-20"])).toEqual({ months: ["2026-11-01"], until: "2026-12-20" });
+    expect(incomeGaps(months, "2026-12-31", [sale(), sale({ doc_date: "2026-12-10" })], ["2026-11-30", "2026-12-31"])).toEqual({ months: [], until: null });
+    expect(incomeGaps(months, "2026-12-31", [sale({ counted: false })], [null]).months).toEqual(months);
+    expect(incomeGaps(months, "2026-12-31", [], [])).toEqual({ months, until: null });
   });
 
   it("accepts a VAT that does not fit once the teacher checked it", () => {

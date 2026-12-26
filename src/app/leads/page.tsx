@@ -1,3 +1,4 @@
+import { CopyButton } from "@/app/vat/CopyButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -7,6 +8,8 @@ import { signedInTeacher } from "@/lib/expenses/view";
 import { durationText } from "@/lib/he";
 import { LICENSE_HE, SOURCES, SOURCE_HE, STATUS_HE, THEORY_HE, fmtMinutes, leadStats, type License, type Source, type Status, type Theory } from "@/lib/leads/rules";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "פניות" };
 
 const ERR: Record<string, string> = { settings: "לא הצלחנו לשמור את ההגדרות.", missing: "הפנייה לא נמצאה.", bad: "הפעולה לא תקינה.", failed: "הפעולה לא הצליחה, ושום דבר לא השתנה. אפשר לנסות שוב." };
 
@@ -49,10 +52,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </form>
         {page?.enabled && (
           <>
-            <p className="muted">קישור לכל מקור, כדי לדעת מאיפה הגיעו (מעתיקים ומדביקים בפרופיל, בסרטון או בקוד QR):</p>
-            <ul className="list">
+            <p className="muted">קישור לכל מקור, כדי לדעת מאיפה הגיעו. מעתיקים ומדביקים בפרופיל, בסרטון או בקוד QR.</p>
+            <ul className="copy-list">
               {SOURCES.map((s) => (
-                <li key={s} className="row"><span>{SOURCE_HE[s]}</span><code dir="ltr">{`${base}/l/${page.slug}${s === "direct" ? "" : `?s=${s}`}`}</code></li>
+                <li key={s} className="row"><span>{SOURCE_HE[s]}</span><CopyButton value={`${base}/l/${page.slug}${s === "direct" ? "" : `?s=${s}`}`} label={`קישור ל${SOURCE_HE[s]}`} /></li>
               ))}
             </ul>
           </>
@@ -63,7 +66,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <h2>איך זה הולך</h2>
         <div className="row"><span>פניות שמורות</span><strong>{stats.total}</strong></div>
         <div className="row"><span>מחכות למענה</span><strong>{stats.waiting}</strong></div>
-        <div className="row"><span>זמן תגובה חציוני</span><strong>{fmtMinutes(stats.medianResponseMinutes)}</strong></div>
+        <div className="row"><span>זמן מענה רגיל</span><strong>{fmtMinutes(stats.medianResponseMinutes)}</strong></div>
         {stats.bySource.length > 0 && (
           <>
             <h3>לפי מקור</h3>

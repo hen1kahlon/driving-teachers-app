@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { CodeForm } from "./CodeForm";
 import { revokeSupportGrant } from "./actions";
 
+export const metadata = { title: "עזרה מהתמיכה" };
+
 const ACTION_HE: Record<string, string> = {
   "support.code.created": "נוצר קוד תמיכה",
   "support.redeemed": "התמיכה הזינה את הקוד והתחברה",

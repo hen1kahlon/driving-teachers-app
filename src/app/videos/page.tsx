@@ -9,6 +9,8 @@ import { STATUS_HE, STYLES } from "@/lib/video/rules";
 import { DeleteVideo } from "./DeleteVideo";
 import { UploadVideo } from "./UploadVideo";
 
+export const metadata = { title: "סרטונים" };
+
 export default async function VideosPage() {
   if (!(await signedInTeacher())) redirect("/login");
   const supabase = await createClient();

@@ -6,6 +6,8 @@ import { reportBadge, SOURCE_HE, UPLOAD_ERRORS } from "@/lib/income/messages";
 import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./UploadForm";
 
+export const metadata = { title: "דוחות הכנסות" };
+
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }) : "");
 const fmtMoney = (n: number | string | null) =>
   n === null ? "" : Number(n).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

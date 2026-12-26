@@ -7,6 +7,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
 import { moveKeysToKms } from "./actions";
 
+export const metadata = { title: "חיבורים לשירותים" };
+
 export const maxDuration = 60;
 
 const BADGE: Record<Status, string> = { ok: "accepted", attention: "needs_review", refused: "rejected", unreachable: "needs_review", missing: "pending", set: "pending" };

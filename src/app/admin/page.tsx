@@ -5,6 +5,8 @@ import { requireAdmin } from "./guard";
 import { ackFailedAlerts, endSupportSession, redeemSupportCode, setSubscription, setSuspended } from "./actions";
 import Link from "next/link";
 
+export const metadata = { title: "ניהול" };
+
 const ERR: Record<string, string> = {
   code: "הקוד לא תקין, פג או כבר נוצל.",
   input: "הערך שנשלח לא תקין.",

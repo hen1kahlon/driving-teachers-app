@@ -7,6 +7,8 @@ import { URL as SUPA_URL, PUBLISHABLE, SECRET, allowEmails, deleteUsers, service
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [...jar].map(([name, value]) => ({ name, value })), set: (n: string, v: string) => void jar.set(n, v) }) }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`to ${to}`); } }));
 process.env.NEXT_PUBLIC_SUPABASE_URL = SUPA_URL;
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE;
 process.env.SUPABASE_SECRET_KEY = SECRET;
@@ -21,7 +23,7 @@ const profile = (user_id: string) => ({
   has_employees: false, filing_access: "personal_area", business_confirmed_at: new Date().toISOString(),
 });
 const users: Awaited<ReturnType<typeof signUp>>[] = [];
-let page = "";
+let page = "", otherPage = "";
 const ok = <T extends { error: unknown }>(r: T) => { expect(r.error).toBeNull(); return r; };
 
 beforeAll(async () => {
@@ -44,6 +46,7 @@ beforeAll(async () => {
     ok(await svc.from("expense_uploads").insert({ id: upload, teacher_id: u.id, file_kind: "jpeg", file_sha256: upload, file_path: `${u.id}/x`, file_size: 1 }));
     const p = ok(await svc.from("expense_pages").insert({ teacher_id: u.id, upload_id: upload, page_index: 1, page_sha256: upload, image_path: `${u.id}/x`, status: "accepted", document_type: "tax_invoice", category: "fuel", doc_date: "2026-10-05", month: "2026-10-01", total_amount: 354, vat_amount: 54 }).select("id").single());
     if (!page) page = p.data!.id;
+    else otherPage = p.data!.id;
   }
 });
 afterAll(() => deleteUsers(users.map((u) => u.id)));
@@ -53,7 +56,23 @@ const load = async () => (await import("@/lib/tax/load-vat")).loadVatReport(user
 it("waits for the teacher's answer, and then makes the numbers of their own documents only", async () => {
   expect((await load())!.report.blockers).toEqual([{ code: "expenses", count: 1 }]);
   ok(await users[0].client.from("teacher_profiles").update({ vat_shares: { fuel: "two_thirds" } }).eq("user_id", users[0].id));
+  // An answer alone is not enough: without the supplier's number and the invoice number there is nothing to deduct by.
+  expect([...(await load())!.report.expenses].map((e) => e.judged)).toEqual([{ ask: "invoice_details" }]);
+  const { savePageVat } = await import("@/app/vat/actions");
+  const save = (id: string, f: Record<string, string>) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ documentType: "tax_invoice", share: "", allocation: "", ...f })) form.set(k, v);
+    return savePageVat(id, form);
+  };
+  await expect(save(page, { supplierId: "12", invoiceNumber: "7" })).rejects.toThrow(`to /expenses/page/${page}?e=invoice`);
+  await expect(save(otherPage, { supplierId: "000000018", invoiceNumber: "7" })).rejects.toThrow("e=save");
+  await expect(save(page, { supplierId: "000000018", invoiceNumber: "7" })).rejects.toThrow("to /vat?month=2026-10");
+  await expect(save(page, {})).rejects.toThrow("to /vat?month=2026-10"); // an older open form keeps both numbers
+  const row = ok(await service().from("expense_pages").select("vendor_business_id_enc, invoice_number_enc").eq("id", page).single());
+  expect(row.data!.vendor_business_id_enc).toMatch(/^v1:/);
+  expect(row.data!.vendor_business_id_enc).not.toContain("000000018");
   const r = (await load())!;
+  expect(r.gaps).toEqual({ months: [], until: null });
   expect(r.report.blockers).toEqual([]);
   expect(r.report.figures).toEqual({ taxable: 1000, outputVat: 180, equipmentVat: 0, otherVat: 36, net: 144 });
   // The advance has two months, the VAT report one.

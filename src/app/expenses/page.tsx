@@ -11,6 +11,8 @@ import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { UploadExpenses } from "./UploadExpenses";
 
+export const metadata = { title: "הוצאות" };
+
 type FolderRow = { month: string; status: string; total_amount: string | number | null; vat_amount: string | number | null };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {

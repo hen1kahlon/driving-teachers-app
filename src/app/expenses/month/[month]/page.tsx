@@ -7,6 +7,8 @@ import { israelDate } from "@/lib/expenses/checks";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 
+export const metadata = { title: "הוצאות החודש" };
+
 export default async function MonthPage({ params }: { params: Promise<{ month: string }> }) {
   const { month } = await params;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) notFound();

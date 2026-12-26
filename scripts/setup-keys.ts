@@ -7,6 +7,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { STATUS_TEXT, TRANSCRIBE_SERVICES, WEB_SERVICES, checkConnections } from "../src/lib/connections/check";
 import { withSetting } from "../src/lib/connections/env-file";
 
+/** Only what the editing computer needs. No Vercel, so no sign-in on the way: setup-video.cmd */
+const VIDEO_ONLY = process.argv.includes("--video");
 const PROJECT = "driving-teachers-app";
 const SITE = "https://driving-teachers-app.vercel.app";
 const WORKER_FILE = ".env.worker";
@@ -74,9 +76,56 @@ const toWorker = (name: string, value: string) => {
 };
 const openPage = (url: string) => { if (process.platform === "win32") spawn("explorer.exe", [`"${url}"`], { windowsVerbatimArguments: true, stdio: "ignore" }).unref(); else console.log(`  ${url}`); };
 
+const saved = (name: string) => new RegExp(`^${name}=.+`, "m").test(readFileSync(WORKER_FILE, "utf8"));
+
+async function askGroup(g: Group): Promise<Record<string, string> | null> {
+  console.log(`  ${g.how}`);
+  if (g.open) openPage(g.open);
+  const values: Record<string, string> = {};
+  for (const a of g.ask) {
+    const v = await question(`  ${a.text}`, true);
+    if (!v) break;
+    values[a.name] = v;
+  }
+  if (Object.keys(values).length < g.ask.length) { console.log("  דילגנו. לא נשמר כלום."); return null; }
+  if (g.id) {
+    const service = [...WEB_SERVICES, ...Object.values(TRANSCRIBE_SERVICES)].filter((s) => s.id === g.id);
+    const [r] = await checkConnections(service, { APP_URL: SITE, ...values }, { probe: true });
+    console.log(`  בדיקה: ${STATUS_TEXT[r.status]}${r.note ? `. ${r.note}` : ""}`);
+    if (r.status === "refused") { console.log("  לא נשמר. כדאי ליצור מפתח חדש ולהריץ שוב."); return null; }
+  }
+  return values;
+}
+
+/** Two pastes: the database key and one transcription key. Returns whether the editing can start. */
+async function videoKeys(): Promise<boolean> {
+  console.log("\nמפתחות לעריכת הסרטונים. מדביקים שני מפתחות, והם נשמרים רק במחשב הזה.\nמפתח שמדביקים לא מוצג על המסך. להדבקה: לחיצה ימנית בחלון, ואז Enter.\n");
+  const database = GROUPS.find((g) => g.ask.some((a) => a.name === "SUPABASE_SECRET_KEY"))!;
+  console.log("1 מתוך 2: המסד");
+  if (saved("NEXT_PUBLIC_SUPABASE_URL") && saved("SUPABASE_SECRET_KEY")) console.log("  כבר שמור.");
+  else {
+    const ask = database.ask.filter((a) => !saved(a.name));
+    const values = await askGroup({ ...database, ask, how: "בדף שנפתח, תחת Secret keys, לוחצים על סימן ההעתקה ליד המפתח שמתחיל ב-sb_secret_." });
+    for (const [name, value] of Object.entries(values ?? {})) {
+      if (name === "SUPABASE_SECRET_KEY" && !value.startsWith("sb_secret_")) { console.log("  זה לא המפתח הסודי. הוא מתחיל ב-sb_secret_. לא נשמר, ואפשר להריץ שוב."); continue; }
+      toWorker(name, value);
+    }
+  }
+  console.log("\n2 מתוך 2: תמלול");
+  if (saved("ELEVENLABS_API_KEY") || saved("SONIOX_API_KEY")) console.log("  כבר שמור.");
+  else {
+    const values = await askGroup(GROUPS.find((g) => g.id === "elevenlabs")!);
+    for (const [name, value] of Object.entries(values ?? {})) toWorker(name, value);
+  }
+  const ready = saved("NEXT_PUBLIC_SUPABASE_URL") && saved("SUPABASE_SECRET_KEY") && (saved("ELEVENLABS_API_KEY") || saved("SONIOX_API_KEY"));
+  console.log(ready ? "\nשני המפתחות שמורים. העריכה מתחילה עכשיו." : "\nעוד חסר מפתח. מה שנשמר נשאר, ואפשר להריץ שוב.");
+  return ready;
+}
+
 async function main() {
   if (!process.stdin.isTTY) throw new Error("needs a window");
   if (!existsSync(WORKER_FILE)) writeFileSync(WORKER_FILE, readFileSync(".env.worker.example", "utf8"));
+  if (VIDEO_ONLY) { if (!(await videoKeys())) process.exitCode = 2; return; }
   console.log("\nהכלי שומר את המפתחות שלך במקומות הנכונים. מפתח שמדביקים לא מוצג על המסך.\nבכל שלב אפשר ללחוץ Enter כדי לדלג, ולהריץ שוב אחר כך.\n");
 
   if (!(await vercel(["whoami"], "")).ok) {
@@ -100,21 +149,8 @@ async function main() {
   for (const g of GROUPS) {
     console.log(`\n${g.title}`);
     if ((await question("  לטפל עכשיו? כ = כן, Enter = דילוג")).search(/^(כ|y|f)/i) !== 0) continue; // f: the same key on an English keyboard
-    console.log(`  ${g.how}`);
-    if (g.open) openPage(g.open);
-    const values: Record<string, string> = {};
-    for (const a of g.ask) {
-      const v = await question(`  ${a.text}`, true);
-      if (!v) break;
-      values[a.name] = v;
-    }
-    if (Object.keys(values).length < g.ask.length) { console.log("  דילגנו. לא נשמר כלום."); continue; }
-    if (g.id) {
-      const service = [...WEB_SERVICES, ...Object.values(TRANSCRIBE_SERVICES)].filter((s) => s.id === g.id);
-      const [r] = await checkConnections(service, { APP_URL: SITE, ...values }, { probe: true });
-      console.log(`  בדיקה: ${STATUS_TEXT[r.status]}${r.note ? `. ${r.note}` : ""}`);
-      if (r.status === "refused") { console.log("  לא נשמר. כדאי ליצור מפתח חדש ולהריץ שוב."); continue; }
-    }
+    const values = await askGroup(g);
+    if (!values) continue;
     for (const [name, value] of Object.entries(values)) {
       if (g.to === "worker") toWorker(name, value);
       else if (await toVercel(name, value)) changed = true;
@@ -127,4 +163,4 @@ async function main() {
   }
   console.log("\nסיימנו. את העריכה מפעילים בלחיצה כפולה על worker\\start.cmd.");
 }
-main().then(() => process.exit(0), () => { console.error("משהו השתבש, ולא נשמר שום דבר נוסף. אפשר להריץ שוב."); process.exit(1); });
+main().then(() => process.exit(), () => { console.error("משהו השתבש, ולא נשמר שום דבר נוסף. אפשר להריץ שוב."); process.exit(1); });

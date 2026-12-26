@@ -7,6 +7,8 @@ import { loadDigest } from "@/lib/digest/load";
 import { logEvent } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 
+export const metadata = { title: "דף הבית" };
+
 const STATUS_HE = { trial: "תקופת ניסיון", active: "פעיל", canceled: "בוטל" } as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {

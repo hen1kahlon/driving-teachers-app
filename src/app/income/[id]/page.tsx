@@ -10,6 +10,8 @@ import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { deleteReport, markReviewed, setLineCounted } from "./actions";
 
+export const metadata = { title: "דוח הכנסות" };
+
 const FLAG_HE: Record<string, string> = {
   credit: "זיכוי",
   possible_duplicate: "כפילות אפשרית",

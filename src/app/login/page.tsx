@@ -1,6 +1,8 @@
 import { TestBanner } from "@/components/TestBanner";
 import { LoginForm } from "./LoginForm";
 
+export const metadata = { title: "כניסה והרשמה" };
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ mode?: string; error?: string }> }) {
   const { mode, error } = await searchParams;
   return (

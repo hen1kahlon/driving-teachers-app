@@ -6,6 +6,8 @@ import { PLATFORM_HE, PROVIDERS, PROVIDER_HE, type Platform } from "@/lib/social
 import { createClient } from "@/lib/supabase/server";
 import { Disconnect } from "./Disconnect";
 
+export const metadata = { title: "חיבור רשתות חברתיות" };
+
 const ERRORS: Record<string, string> = {
   not_configured: "החיבור לרשת הזו עוד לא הוגדר באפליקציה.",
   denied: "החיבור בוטל או שלא אושרו ההרשאות.",
@@ -37,7 +39,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         {PROVIDERS.map((p) => (
           <div key={p}><a className="btn" href={`/connect/${p}`}>חיבור {PROVIDER_HE[p]}</a></div>
         ))}
-        <p className="muted">האפליקציה מקבלת רק הרשאה לפרסם סרטונים שאישרת. את הטוקנים רואה השרת בלבד, והם נשמרים מוצפנים.</p>
+        <p className="muted">האפליקציה מקבלת רק הרשאה לפרסם סרטונים שאישרת. אישור הגישה מהרשת נשמר מוצפן, ורק השרת משתמש בו.</p>
       </div>
       <Link className="btn secondary" href="/home">חזרה</Link>
     </main>
