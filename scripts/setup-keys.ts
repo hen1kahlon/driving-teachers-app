@@ -105,7 +105,9 @@ async function videoKeys(): Promise<boolean> {
   if (saved("NEXT_PUBLIC_SUPABASE_URL") && saved("SUPABASE_SECRET_KEY")) console.log("  כבר שמור.");
   else {
     const ask = database.ask.filter((a) => !saved(a.name));
-    const values = await askGroup({ ...database, ask, how: "בדף שנפתח, תחת Secret keys, לוחצים על סימן ההעתקה ליד המפתח שמתחיל ב-sb_secret_." });
+    // The saved address names the project, so its own keys page opens and not the list of projects.
+    const ref = /^NEXT_PUBLIC_SUPABASE_URL=https:\/\/([a-z]{20})\./m.exec(readFileSync(WORKER_FILE, "utf8"))?.[1] ?? "_";
+    const values = await askGroup({ ...database, open: `https://supabase.com/dashboard/project/${ref}/settings/api-keys`, ask, how: "בדף שנפתח, תחת Secret keys, לוחצים על סימן ההעתקה ליד המפתח שמתחיל ב-sb_secret_." });
     for (const [name, value] of Object.entries(values ?? {})) {
       if (name === "SUPABASE_SECRET_KEY" && !value.startsWith("sb_secret_")) { console.log("  זה לא המפתח הסודי. הוא מתחיל ב-sb_secret_. לא נשמר, ואפשר להריץ שוב."); continue; }
       toWorker(name, value);
