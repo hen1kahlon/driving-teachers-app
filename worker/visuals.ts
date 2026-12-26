@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import sharp from "sharp";
 import type { Overlay } from "../src/lib/video/ffmpeg";
-import { drawScene, SCENE_SIZE, type SceneSigns } from "../src/lib/video/scenes";
+import { drawScene, SCENE_SIGN, SCENE_SIZE, type SceneSigns } from "../src/lib/video/scenes";
 import { signSvg } from "../src/lib/video/signs";
 import { SCENE_SECONDS, type SceneId, type SignId, type Visual } from "../src/lib/video/visuals";
 
@@ -42,7 +42,10 @@ export async function prepareOverlays(visuals: Visual[], dir: string): Promise<O
   const out: Overlay[] = [];
   const signs: SceneSigns = {};
   if (visuals.some((v) => v.kind === "scene")) GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts"); // for the words inside the animations
-  if (visuals.some((v) => v.kind === "scene" && v.id === "stop")) signs.stop = await loadImage(await signImage("stop"));
+  for (const v of visuals) {
+    const sign = v.kind === "scene" && SCENE_SIGN[v.id];
+    if (sign) signs[sign] ??= await loadImage(await signImage(sign));
+  }
   for (const [i, v] of visuals.entries()) {
     if (v.kind === "sign") {
       const file = join(dir, `s${i}.png`);

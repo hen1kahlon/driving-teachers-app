@@ -47,6 +47,19 @@ describe("planVisuals", () => {
   });
 });
 
+describe("more situations", () => {
+  const idOf = (text: string) => planVisuals(seq(text), 30)[0]?.id;
+  it("roundabout, parking, traffic light and distance", () => {
+    for (const x of ["נכנסים לכיכר בזהירות", "בכיכר, מאטים", "מעגל תנועה"]) expect(idOf(x)).toBe("roundabout");
+    for (const x of ["חניה במקביל", "איך לחנות במקביל", "בחנייה מקבילה"]) expect(idOf(x)).toBe("parallel_parking");
+    for (const x of ["הרמזור מתחלף", "עוצרים באור אדום"]) expect(idOf(x)).toBe("traffic_light");
+    for (const x of ["שומרים מרחק", "חשוב לשמור על מרחק", "שמירת מרחק"]) expect(idOf(x)).toBe("distance");
+  });
+  it("other uses of the same words show nothing", () => {
+    for (const x of ["החניה מלאה", "מרחק הליכה מהבית", "אור יום"]) expect(idOf(x)).toBeUndefined();
+  });
+});
+
 describe("scenes", () => {
   it("every animation is drawn, and fades in and out", () => {
     const canvas = createCanvas(SCENE_SIZE, SCENE_SIZE), ctx = canvas.getContext("2d");

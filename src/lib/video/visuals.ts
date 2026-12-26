@@ -3,12 +3,12 @@
 import type { Word } from "./words";
 
 export type SignId = "stop" | "yield" | "no_entry" | "crosswalk" | `speed_${number}`;
-export type SceneId = "crosswalk" | "intersection" | "stop" | "lane_change";
+export type SceneId = "crosswalk" | "intersection" | "stop" | "lane_change" | "roundabout" | "parallel_parking" | "traffic_light" | "distance";
 export type Visual = { kind: "sign"; id: SignId; start: number; end: number } | { kind: "scene"; id: SceneId; start: number; end: number };
 
 export const SIGN_SECONDS = 3.5;
 /** How long each animation plays. The drawing in scenes.ts is timed to it. */
-export const SCENE_SECONDS: Record<SceneId, number> = { crosswalk: 5.2, intersection: 4, stop: 5.2, lane_change: 7 };
+export const SCENE_SECONDS: Record<SceneId, number> = { crosswalk: 5.2, intersection: 4, stop: 5.2, lane_change: 7, roundabout: 6.1, parallel_parking: 7.2, traffic_light: 6, distance: 7.6 };
 export const MAX_VISUALS = 6;
 export const SPEEDS = [30, 40, 50, 60, 70, 80, 90, 100, 110];
 
@@ -32,6 +32,10 @@ const RULES: Rule[] = [
   // Transcription writes both חציה and חצייה.
   ...scene("crosswalk", ["מעבר", "חציה"], ["מעבר", "חצייה"], ["מעברי", "חציה"], ["מעברי", "חצייה"], ["הולכי", "רגל"]),
   ...scene("lane_change", ["מחליפים", "נתיב"], ["מחליף", "נתיב"], ["להחליף", "נתיב"], ["החלפת", "נתיב"], ["לעבור", "נתיב"], ["עוברים", "נתיב"], ["שטח", "המת"], ["שטח", "מת"]),
+  ...scene("roundabout", ["כיכר"], ["מעגל", "תנועה"], ["מעגל", "התנועה"]),
+  ...scene("parallel_parking", ...["חניה", "חנייה", "חונים", "חונה", "לחנות"].map((w) => [w, "במקביל"]), ["חניה", "מקבילה"], ["חנייה", "מקבילה"]),
+  ...scene("traffic_light", ["רמזור"], ["אור", "אדום"]),
+  ...scene("distance", ...["שומרים", "שומר", "שומרת", "לשמור", "שמירת", "שמרו"].flatMap((w) => [[w, "מרחק"], [w, "על", "מרחק"]]), ["מרחק", "בטוח"]),
   ...scene("intersection", ["צומת"], ["הצטלבות"]),
 ];
 
