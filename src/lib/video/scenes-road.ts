@@ -1,26 +1,8 @@
 // Animations for stage B of the student card, "the road": looking, keeping right, turns, reversing and parking.
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import { blink, BLUE, brake, car, clamp, crossroads, dashes, during, ease, gaze, GREY, lerp, LINE, person, ROAD, route, S, step } from "./scene-kit";
+import { blink, BLUE, brake, car, clamp, crossroads, dashes, during, ease, gaze, GREY, leave, lerp, LINE, person, road, ROAD, route, S, step, street } from "./scene-kit";
 
 type Draw = (ctx: SKRSContext2D, t: number) => void;
-
-/** A road that runs up, from x1 to x2, with side lines. */
-function road(ctx: SKRSContext2D, x1: number, x2: number) {
-  ctx.fillStyle = ROAD;
-  ctx.fillRect(x1, 0, x2 - x1, S);
-  ctx.fillStyle = LINE;
-  ctx.fillRect(x1 + 8, 0, 4, S);
-  ctx.fillRect(x2 - 12, 0, 4, S);
-}
-
-/** A street with a pavement on the right, where cars park at x = 330. */
-function street(ctx: SKRSContext2D) {
-  ctx.fillStyle = "#d6d3d1";
-  ctx.fillRect(360, 0, 50, S);
-  ctx.fillStyle = ROAD;
-  ctx.fillRect(90, 0, 270, S);
-  dashes(ctx, 205, 0, 205, S);
-}
 
 /** An arrow painted on the road: straight up, or turning right. */
 function arrow(ctx: SKRSContext2D, x: number, y: number, to: "up" | "right") {
@@ -42,8 +24,6 @@ function arrow(ctx: SKRSContext2D, x: number, y: number, to: "up" | "right") {
 
 /** Starts and ends gently. */
 const between = (t: number, a: number, b: number) => step(t, a, b);
-/** Starts gently and drives away at full speed. */
-const leave = (t: number, a: number, b: number) => { const p = clamp((t - a) / (b - a)); return p < 0.3 ? (p * p) / 0.51 : (p - 0.15) / 0.85; };
 
 const RIGHT = route([[275, 298], [275, 254], [290, 220], [332, 205], [420, 205], [570, 205]]);
 const LEFT = route([[275, 298], [274, 240], [260, 178], [222, 143], [160, 135], [60, 135], [-80, 135]]);

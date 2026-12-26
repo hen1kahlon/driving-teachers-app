@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import sharp from "sharp";
 import type { Overlay } from "../src/lib/video/ffmpeg";
-import { drawScene, SCENE_SIGN, SCENE_SIZE, type SceneSigns } from "../src/lib/video/scenes";
+import type { SceneSigns } from "../src/lib/video/scene-kit";
+import { drawScene, SCENE_SIGN, SCENE_SIZE } from "../src/lib/video/scenes";
 import { signSvg } from "../src/lib/video/signs";
 import { SCENE_SECONDS, type SceneId, type SignId, type Visual } from "../src/lib/video/visuals";
 
@@ -15,6 +16,16 @@ const ASSETS = process.env.SIGNS_DIR || "./worker/assets/signs";
 async function signImage(id: SignId): Promise<Buffer> {
   const own = join(ASSETS, `${id}.png`); // the teacher's own official sign wins over our drawing
   return existsSync(own) ? readFile(own) : sharp(Buffer.from(signSvg(id))).png().toBuffer();
+}
+
+/** The official signs that these scenes draw. */
+export async function sceneSigns(scenes: SceneId[]): Promise<SceneSigns> {
+  const signs: SceneSigns = {};
+  for (const id of scenes) {
+    const sign = SCENE_SIGN[id];
+    if (sign) signs[sign] ??= await loadImage(await signImage(sign));
+  }
+  return signs;
 }
 
 async function sceneClip(id: SceneId, seconds: number, to: string, signs: SceneSigns) {
@@ -40,12 +51,8 @@ async function sceneClip(id: SceneId, seconds: number, to: string, signs: SceneS
 
 export async function prepareOverlays(visuals: Visual[], dir: string): Promise<Overlay[]> {
   const out: Overlay[] = [];
-  const signs: SceneSigns = {};
   if (visuals.some((v) => v.kind === "scene")) GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts"); // for the words inside the animations
-  for (const v of visuals) {
-    const sign = v.kind === "scene" && SCENE_SIGN[v.id];
-    if (sign) signs[sign] ??= await loadImage(await signImage(sign));
-  }
+  const signs = await sceneSigns(visuals.flatMap((v) => (v.kind === "scene" ? [v.id] : [])));
   for (const [i, v] of visuals.entries()) {
     if (v.kind === "sign") {
       const file = join(dir, `s${i}.png`);

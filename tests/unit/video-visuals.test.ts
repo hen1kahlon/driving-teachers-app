@@ -58,10 +58,8 @@ describe("more situations", () => {
   });
   it("the name of every goal of the card shows its own animation", () => {
     expect(LESSONS).toHaveLength(49);
-    const stageB = LESSONS.filter((l) => l.stage === "ב");
-    expect(stageB).toHaveLength(12);
-    for (const l of stageB) expect(l.scene).toBeDefined();
-    for (const l of stageB.filter((x) => x.scene !== "lane_change")) expect(idOf(l.title), l.title).toBe(l.scene);
+    expect(new Set(LESSONS.map((l) => l.scene)).size).toBe(49);
+    for (const l of LESSONS) expect(idOf(l.title), l.title).toBe(l.scene);
   });
   it("every animation has captions inside its time", () => {
     for (const [id, stages] of Object.entries(SCENE_STAGES) as [SceneId, [number, string][]][]) {

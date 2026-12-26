@@ -1,8 +1,10 @@
 // Top-view situation animations drawn frame by frame, on a transparent canvas with round corners.
 // Each one lasts SCENE_SECONDS[id] (visuals.ts), and the times below are seconds from its start.
-import type { Image, SKRSContext2D } from "@napi-rs/canvas";
-import { blink, BLUE, brake, car, caption, clamp, crossroads, dashes, during, ease, gaze, GRASS, GREY, lerp, LINE, person, RED, ROAD, route, S, step } from "./scene-kit";
+import type { SKRSContext2D } from "@napi-rs/canvas";
+import { blink, BLUE, brake, car, caption, clamp, crossroads, dashes, during, ease, gaze, GRASS, GREY, lerp, LINE, person, RED, ROAD, route, S, type SceneSign, type SceneSigns, step } from "./scene-kit";
+import { CABIN_SCENES, CABIN_STAGES } from "./scenes-cabin";
 import { ROAD_SCENES } from "./scenes-road";
+import { TRAFFIC_SCENES, TRAFFIC_STAGES } from "./scenes-traffic";
 import type { SceneId } from "./visuals";
 
 /** The drawing is planned on 480x480 and enlarged to this size in the video. */
@@ -26,14 +28,13 @@ function parkingPlace(p: number) {
   return { x: x - 20 * Math.sin(f), y: back - 20 * Math.cos(f), rot: -f };
 }
 
-
-/** Official sign pictures that are part of a scene. */
-export type SceneSigns = { stop?: Image; yield?: Image };
 /** The sign that each scene needs. */
-export const SCENE_SIGN: Partial<Record<SceneId, keyof SceneSigns>> = { stop: "stop", roundabout: "yield" };
+export const SCENE_SIGN: Partial<Record<SceneId, SceneSign>> = { stop: "stop", roundabout: "yield", speed: "speed_50" };
 
 /** What is written at the bottom of each animation, and from which second. */
 export const SCENE_STAGES: Record<SceneId, [number, string][]> = {
+  ...CABIN_STAGES,
+  ...TRAFFIC_STAGES,
   stop: [[0, "מאטים לפני הקו"], [1.5, "עצירה מלאה"], [3.9, "פנוי? ממשיכים"]],
   lane_change: [[0, "לפני שמחליפים נתיב"], [1.1, "מסתכלים במראה"], [2.4, "מאותתים"], [3.4, "בודקים שטח מת"], [5.4, "פנוי? עוברים"]],
   crosswalk: [[0, "מאטים מראש"], [1.6, "נותנים זכות קדימה"], [4.0, "המעבר פנוי, ממשיכים"]],
@@ -57,6 +58,8 @@ export const SCENE_STAGES: Record<SceneId, [number, string][]> = {
 
 const DRAW: Record<SceneId, (ctx: SKRSContext2D, t: number, signs: SceneSigns) => void> = {
   ...ROAD_SCENES,
+  ...CABIN_SCENES,
+  ...TRAFFIC_SCENES,
 
   // The car slows down, stands still before the line, the driver looks both ways, and only then drives on.
   stop(ctx, t, signs) {

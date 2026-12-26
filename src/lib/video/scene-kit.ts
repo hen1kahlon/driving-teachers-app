@@ -1,5 +1,5 @@
 // What the situation animations are drawn from: cars, people, roads, looks and captions. The canvas is 480x480.
-import type { SKRSContext2D } from "@napi-rs/canvas";
+import type { Image, SKRSContext2D } from "@napi-rs/canvas";
 
 export const S = 480;
 export const ROAD = "#4b5563", GRASS = "#7bb661", LINE = "#ffffff", BLUE = "#2563eb", RED = "#dc2626", GREY = "#94a3b8";
@@ -142,3 +142,77 @@ export function route(points: Point[]) {
     return { x, y, rot: Math.atan2(front[0] - back[0], back[1] - front[1]) };
   };
 }
+
+/** A road that runs up, from x1 to x2, with side lines. */
+export function road(ctx: SKRSContext2D, x1: number, x2: number) {
+  ctx.fillStyle = ROAD;
+  ctx.fillRect(x1, 0, x2 - x1, S);
+  ctx.fillStyle = LINE;
+  ctx.fillRect(x1 + 8, 0, 4, S);
+  ctx.fillRect(x2 - 12, 0, 4, S);
+}
+
+/** A street with a pavement on the right, where cars park at x = 330. */
+export function street(ctx: SKRSContext2D) {
+  ctx.fillStyle = "#d6d3d1";
+  ctx.fillRect(360, 0, 50, S);
+  ctx.fillStyle = ROAD;
+  ctx.fillRect(90, 0, 270, S);
+  dashes(ctx, 205, 0, 205, S);
+}
+
+/** Starts gently and drives away at full speed. */
+export const leave = (t: number, a: number, b: number) => { const p = clamp((t - a) / (b - a)); return p < 0.3 ? (p * p) / 0.51 : (p - 0.15) / 0.85; };
+
+/** A road along a route, for bends. */
+export function thickRoad(ctx: SKRSContext2D, along: ReturnType<typeof route>, width: number) {
+  for (const [w, color] of [[width, LINE], [width - 10, ROAD]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (let i = 0; i <= 90; i++) { const m = along(i / 90); if (i) ctx.lineTo(m.x, m.y); else ctx.moveTo(m.x, m.y); }
+    ctx.stroke();
+  }
+}
+
+export function write(ctx: SKRSContext2D, words: string, x: number, y: number, size: number, color = "#fff") {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = `700 ${size}px Heebo, Arial`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.direction = /[\u0590-\u05FF]/.test(words) ? "rtl" : "ltr";
+  ctx.fillText(words, x, y);
+  ctx.restore();
+}
+
+/** A speedometer, 0 to 120. */
+export function gauge(ctx: SKRSContext2D, x: number, y: number, r: number, speed: number) {
+  const angle = (v: number) => Math.PI * (0.8 + (1.4 * v) / 120);
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  for (let v = 0; v <= 120; v += 20) {
+    const a = angle(v);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78);
+    ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92);
+    ctx.stroke();
+  }
+  const a = angle(speed);
+  ctx.strokeStyle = "#fb923c";
+  ctx.lineWidth = r * 0.06;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72);
+  ctx.stroke();
+  write(ctx, String(Math.round(speed)), x, y + r * 0.45, r * 0.42);
+}
+
+/** Official sign pictures that are part of a scene. */
+export type SceneSign = "stop" | "yield" | "speed_50";
+export type SceneSigns = Partial<Record<SceneSign, Image>>;

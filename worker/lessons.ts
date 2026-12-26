@@ -1,14 +1,19 @@
-// Makes, for every goal of the student card that has an animation, one picture with its stages, and one video of all of them.
+// Makes, for every goal of the student card, one picture with its stages, and one video of all of them.
 // npm run lessons -- <folder> [stage]      for example: npm run lessons -- private/lessons ב
 import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createCanvas, GlobalFonts, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
 import { LESSONS, STAGES_OF_CARD, type Lesson } from "../src/lib/video/lessons";
-import { drawScene, SCENE_SIZE, SCENE_STAGES, type SceneSigns } from "../src/lib/video/scenes";
+import { drawScene, SCENE_SIZE, SCENE_STAGES } from "../src/lib/video/scenes";
+import type { SceneSigns } from "../src/lib/video/scene-kit";
 import { SCENE_SECONDS, type SceneId } from "../src/lib/video/visuals";
+import { sceneSigns } from "./visuals";
 
-type Ready = Lesson & { scene: SceneId };
+/** Pictures of a stage taken at a chosen second, where the usual moment misses the point. Scene, then stage number from 0. */
+const MOMENTS: Partial<Record<SceneId, Record<number, number>>> = {
+  enter_exit: { 1: 2.35 }, move_off: { 2: 3.9 }, sudden_danger: { 2: 3.3 }, emergency_vehicle: { 2: 3.55 }, railway: { 1: 3.1 }, mountain: { 2: 4.4 },
+};
 const W = 1080, BACK = "#1e3a5f";
 const place = (l: Lesson) => `שלב ${l.stage}: ${STAGES_OF_CARD[l.stage as keyof typeof STAGES_OF_CARD]} · פרק ${l.chapter} · משימה ${l.n}`;
 
@@ -21,7 +26,7 @@ function text(ctx: SKRSContext2D, words: string, x: number, y: number, size: num
   ctx.fillText(words, x, y);
 }
 
-function picture(l: Ready, signs: SceneSigns): Buffer {
+function picture(l: Lesson, signs: SceneSigns): Buffer {
   const stages = SCENE_STAGES[l.scene], cell = 480, row = cell + 96;
   const canvas = createCanvas(W, 230 + Math.ceil(stages.length / 2) * row), ctx = canvas.getContext("2d");
   const one = createCanvas(SCENE_SIZE, SCENE_SIZE), small = one.getContext("2d");
@@ -32,7 +37,7 @@ function picture(l: Ready, signs: SceneSigns): Buffer {
   stages.forEach(([from, words], i) => {
     const to = stages[i + 1]?.[0] ?? SCENE_SECONDS[l.scene];
     const late = i < stages.length - 1 ? 0.7 : 0.5; // most of a stage is over, so what it is about can be seen
-    drawScene(small, l.scene, from + (to - from) * late, SCENE_SECONDS[l.scene], signs, false);
+    drawScene(small, l.scene, MOMENTS[l.scene]?.[i] ?? from + (to - from) * late, SCENE_SECONDS[l.scene], signs, false);
     const alone = i === stages.length - 1 && i % 2 === 0; // the last one of an odd number stands in the middle
     const x = alone ? (W - cell) / 2 : i % 2 === 0 ? W / 2 + 20 : W / 2 - 20 - cell; // from right to left
     const y = 215 + Math.floor(i / 2) * row;
@@ -42,7 +47,7 @@ function picture(l: Ready, signs: SceneSigns): Buffer {
   return canvas.toBuffer("image/png");
 }
 
-async function film(lessons: Ready[], signs: SceneSigns, to: string) {
+async function film(lessons: Lesson[], signs: SceneSigns, to: string) {
   const fps = 30, H = 1350;
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-movflags", "+faststart", to], { stdio: ["pipe", "ignore", "inherit"] });
   const done = new Promise<void>((res, rej) => { ff.on("error", rej); ff.on("close", (c) => (c === 0 ? res() : rej(new Error("film_failed")))); });
@@ -72,12 +77,11 @@ async function main() {
   const [dir, stage] = process.argv.slice(2);
   if (!dir) throw new Error("npm run lessons -- <folder> [stage]");
   GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts");
-  const assets = process.env.SIGNS_DIR || "./worker/assets/signs";
-  const signs: SceneSigns = { stop: await loadImage(await readFile(join(assets, "stop.png"))), yield: await loadImage(await readFile(join(assets, "yield.png"))) };
-  const ready = LESSONS.filter((l): l is Ready => !!l.scene && (!stage || l.stage === stage));
+  const ready = LESSONS.filter((l) => !stage || l.stage === stage);
+  const signs = await sceneSigns(ready.map((l) => l.scene));
   await mkdir(dir, { recursive: true });
   for (const l of ready) await writeFile(join(dir, `${l.stage}-${l.chapter}-${l.n} ${l.title.replace(/[\\/:*?"<>|]/g, "")}.png`), picture(l, signs));
-  await film(ready, signs, join(dir, "animations.mp4"));
-  console.log(`${ready.length} goals, of ${LESSONS.length} on the card`);
+  await film(ready, signs, join(dir, `animations${stage ? `-${stage}` : ""}.mp4`));
+  console.log(`${ready.length} goals`);
 }
 main().catch((e) => { console.error(e instanceof Error ? e.message : "failed"); process.exit(1); });
