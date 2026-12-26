@@ -276,7 +276,7 @@ def car_wash_receipt():
     p.space()
     p.line("מסמך לדוגמה בלבד", 20, align="center")
     expected = {
-        "document_type": "tax_invoice_receipt",
+        "document_type": "receipt",
         "vendor_name": "שטיפת רכב הבדיה",
         "vendor_business_id": "000000075",
         "date": "2026-12-08",
