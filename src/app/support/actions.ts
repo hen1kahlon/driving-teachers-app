@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { formatCode, generateCode, grantState, parseDuration, parseScopes } from "@/lib/support/grant";
@@ -66,5 +67,6 @@ export async function revokeSupportGrant(formData: FormData) {
   // Saying "cancelled" while support still has access would be the worst mistake here.
   if (error) redirect("/support?e=revoke");
   if (data) await audit("support.revoked", teacherId, teacherId, { grant_id: id, reason: "teacher" });
+  revalidatePath("/", "layout"); // the strip at the top of every page must stop saying "connected" at once
   redirect("/support?revoked=1");
 }

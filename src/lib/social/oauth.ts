@@ -1,11 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Provider } from "./platforms";
+import { GRAPH_VERSION, type Provider } from "./platforms";
 
 type Config = { authorize: string; clientId: () => string | undefined; scopes: string; extra: Record<string, string> };
 
 export const CONFIG: Record<Provider, Config> = {
   meta: {
-    authorize: "https://www.facebook.com/v21.0/dialog/oauth",
+    authorize: `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`,
     clientId: () => process.env.META_APP_ID,
     scopes: "pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish,business_management",
     extra: {},

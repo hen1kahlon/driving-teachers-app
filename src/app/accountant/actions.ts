@@ -82,7 +82,7 @@ export async function sendPackage(formData: FormData) {
     .maybeSingle();
   if (pkgErr) redirect("/accountant?error=provider_error");
   if (!pkg) redirect("/accountant");
-  if (pkg.status === "sent") redirect(`/accountant?start=${pkg.period_start}`);
+  if (pkg.status === "sent") redirect(`/accountant?start=${pkg.period_start}&sent=1`); // a second tap: say it was sent, not nothing
 
   const { data: profile, error: profileErr } = await supabase.from("teacher_profiles").select("full_name, accountant_email_enc").eq("user_id", id).maybeSingle();
   if (profileErr) redirect(`/accountant?start=${pkg.period_start}&error=provider_error`);

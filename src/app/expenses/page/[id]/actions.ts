@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseAmount } from "@/lib/amount";
 import { encryptWithKey } from "@/lib/crypto/envelope";
-import { validDate } from "@/lib/expenses/checks";
+import { flagsAfterEdit, validDate } from "@/lib/expenses/checks";
 import { BUCKET } from "@/lib/expenses/ingest";
 import { CATEGORIES } from "@/lib/expenses/ocr/schema";
 import { signedInTeacher } from "@/lib/expenses/view";
@@ -86,7 +86,11 @@ export async function saveManual(pageId: string, _prev: ManualState, form: FormD
       vendor_name_enc: enc("vendor", v.vendor),
       vehicle_number_enc: enc("vehicle", v.vehicle),
       edited_by_teacher: true,
-      flags: [...new Set([...(page.flags as string[]).filter((f) => !["not_readable", "missing_total", "declined", "not_expense", "missing_date", "date_in_future"].includes(f)), "edited"])],
+      flags: flagsAfterEdit(page.flags as string[], {
+        totalAgorot: Math.round(v.total * 100),
+        vatAgorot: v.vat === undefined ? null : Math.round(v.vat * 100),
+        vehicle: Boolean(v.vehicle),
+      }),
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", pageId)

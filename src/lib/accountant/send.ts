@@ -33,6 +33,7 @@ export async function sendPackageEmail(args: {
       text: `שלום,\n\nמצורפת חבילה של ${args.teacherName} לתקופה ${args.periodText}: גיליון אקסל מסכם ותיקיות עם המסמכים.\nהחבילה נשלחה באישור המורה.\n`,
       attachments: [{ filename: args.fileName, content: Buffer.from(args.zip).toString("base64") }],
     }),
+    signal: AbortSignal.timeout(50_000),
   }).catch(() => null);
   if (res?.ok) return { ok: true };
   return { ok: false, reason: res?.status === 409 ? "in_progress" : "provider_error" };

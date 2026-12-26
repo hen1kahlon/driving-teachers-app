@@ -31,7 +31,9 @@ export const resendMailer: Mailer = async (m) => {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": m.idempotencyKey },
     body: JSON.stringify({ from: process.env.MAIL_FROM, to: [m.to], subject: m.subject, text: m.text }),
-  });
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null); // no answer is a failure of this mail only: the others still go out, and this one is tried again
+  if (!res) return { ok: false, code: "network" };
   if (!res.ok) return { ok: false, code: `http_${res.status}` };
   const j = (await res.json().catch(() => ({}))) as { id?: string };
   return { ok: true, id: String(j.id ?? "") };

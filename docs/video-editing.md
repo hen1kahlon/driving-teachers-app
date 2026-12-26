@@ -8,6 +8,12 @@ Rendering (`src/lib/video/*`, pure and tested): cut silences longer than 0.6 s (
 
 Worker (`worker/edit-worker.ts`): runs on its own small server with ffmpeg, the secret Supabase key and an OpenAI key; claims one job at a time, the longest waiting first, by status change, so two workers never take one (`src/lib/video/queue.ts`). While it works it marks the video once a minute; a video with no sign of life for 15 minutes (the worker crashed) becomes `failed` with code `interrupted`, the minutes go back and the teacher can retry. Once an hour it removes the files of old videos (`videos.md`). Logs only codes and counts.
 
+Captions: Hebrew order is set in the style and at the start of each line, lines are broken by our code (22 characters), and a caption never overlaps the next one. The end card sits on a dark layer. Rendering works on Windows paths too.
+
+Faults the teacher can understand (`WORK_ERRORS` in `rules.ts`): no sound in the file, no speech, too long, broken length, work that stopped. When the file itself is the problem no edit button is shown, because a retry gives the same result. A fault of the transcription service gives the minutes back.
+
+Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription, a real worker server, the Heebo font.
+
 Cost: transcription about half a cent per minute; the server is a fixed monthly cost. Plans/limits per teacher (monthly minutes) are to be added with the subscription tiers.
 
 Not yet: publishing (3ג), per-teacher minute caps, background music, b-roll, other aspect ratios, preview of captions before rendering.

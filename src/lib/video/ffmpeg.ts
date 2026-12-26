@@ -3,6 +3,9 @@ import { END_CARD_SECONDS, type Segment } from "./words";
 /** An illustration placed over the video for a few seconds. `file` is a PNG (sign) or an MP4 (animation). */
 export type Overlay = { file: string; start: number; end: number; kind: "image" | "clip" };
 
+/** A file path inside a filter: ffmpeg reads \ ' and : there as its own signs (a Windows path has two of them). Escaped for the option, then for the filter chain. */
+export const filterPath = (p: string) => p.replace(/\\/g, "/").replace(/[':]/g, "\\$&").replace(/[\\'[\],;]/g, "\\$&");
+
 /** ffmpeg arguments: cut the kept parts, join them, add the end card, illustrations and burned-in subtitles. 1080x1920, 30 fps. */
 export function renderArgs(input: string, assPath: string, segs: Segment[], output: string, fontsDir: string, overlays: Overlay[] = [], contentLength = 0): string[] {
   const parts = segs
@@ -29,6 +32,6 @@ export function renderArgs(input: string, assPath: string, segs: Segment[], outp
     chain.push(`[${last}][o${i}]overlay=x=(W-w)/2:y=170:enable='between(t,${s},${e})':eof_action=pass[ov${i}]`);
     last = `ov${i}`;
   });
-  chain.push(`[${last}]ass=${assPath}:fontsdir=${fontsDir}[outv]`, `[ca]apad=pad_dur=${END_CARD_SECONDS}[outa]`);
+  chain.push(`[${last}]ass=${filterPath(assPath)}:fontsdir=${filterPath(fontsDir)}[outv]`, `[ca]apad=pad_dur=${END_CARD_SECONDS}[outa]`);
   return ["-y", "-i", input, ...extra, "-filter_complex", chain.join(";"), "-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output];
 }

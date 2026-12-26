@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { publishFacebook, publishInstagram, publishTikTok, publishYouTube, PublishError, type PublishInput } from "../../src/lib/social/adapters";
+import { publishFacebook, publishInstagram, publishTikTok, publishYouTube, PublishError, refusalReason, type PublishInput } from "../../src/lib/social/adapters";
+import { postErrorText } from "../../src/lib/social/platforms";
 
 beforeAll(() => {
   process.env.OAUTH_STATE_KEY = "test-state-key";
@@ -17,6 +18,8 @@ function mock(answers: Response[]) {
   }) as unknown as typeof fetch;
   return { f, calls };
 }
+/** TikTok's answer to "what may this account do", which must be asked before every post. */
+const creator = (levels = ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]) => ok({ data: { privacy_level_options: levels }, error: { code: "ok" } });
 const base = (f: typeof fetch): PublishInput => ({ token: "T", externalId: "123", caption: "שלום", videoUrl: "https://v/x.mp4", fetchBytes: async () => new Uint8Array(25), fetch: f, sleep: async () => {} });
 
 describe("adapters", () => {
@@ -45,28 +48,30 @@ describe("adapters", () => {
     expect(calls[1].url).toBe("https://up/yt");
   });
   it("tiktok: init, upload the bytes with a range", async () => {
-    const { f, calls } = mock([ok({ data: { publish_id: "TT1", upload_url: "https://up/tt" } }), new Response(null, { status: 201 })]);
+    const { f, calls } = mock([creator(), ok({ data: { publish_id: "TT1", upload_url: "https://up/tt" } }), new Response(null, { status: 201 })]);
     expect(await publishTikTok(base(f))).toEqual({ externalPostId: "TT1" });
-    expect((calls[1].init!.headers as Record<string, string>)["content-range"]).toBe("bytes 0-24/25");
+    expect(calls[0].url).toContain("/creator_info/query/");
+    expect(JSON.parse(String(calls[1].init!.body)).post_info).toEqual({ title: "שלום", privacy_level: "PUBLIC_TO_EVERYONE", brand_content_toggle: false, brand_organic_toggle: false });
+    expect((calls[2].init!.headers as Record<string, string>)["content-range"]).toBe("bytes 0-24/25");
   });
   it("tiktok: a 25 MB file goes as 2 chunks, the last one folds in the remainder", async () => {
     const size = 25 * 1024 * 1024;
-    const { f, calls } = mock([ok({ data: { publish_id: "TT2", upload_url: "https://up/tt" } }), new Response(null, { status: 206 }), new Response(null, { status: 201 })]);
+    const { f, calls } = mock([creator(), ok({ data: { publish_id: "TT2", upload_url: "https://up/tt" } }), new Response(null, { status: 206 }), new Response(null, { status: 201 })]);
     expect(await publishTikTok({ ...base(f), fetchBytes: async () => new Uint8Array(size) })).toEqual({ externalPostId: "TT2" });
-    expect(JSON.parse(String(calls[0].init!.body)).source_info.total_chunk_count).toBe(2);
+    expect(JSON.parse(String(calls[1].init!.body)).source_info.total_chunk_count).toBe(2);
     const ten = 10 * 1024 * 1024;
-    expect((calls[1].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes 0-${ten - 1}/${size}`);
-    expect((calls[2].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes ${ten}-${size - 1}/${size}`);
+    expect((calls[2].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes 0-${ten - 1}/${size}`);
+    expect((calls[3].init!.headers as Record<string, string>)["content-range"]).toBe(`bytes ${ten}-${size - 1}/${size}`);
   });
   it("tiktok chunk boundaries: 5 MB, 12 MB and 20 MB", async () => {
     const MB = 1024 * 1024;
     for (const [mb, chunks] of [[5, 1], [12, 1], [20, 2]] as const) {
-      const answers = [ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), ...Array.from({ length: chunks - 1 }, () => new Response(null, { status: 206 })), new Response(null, { status: 201 })];
+      const answers = [creator(), ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), ...Array.from({ length: chunks - 1 }, () => new Response(null, { status: 206 })), new Response(null, { status: 201 })];
       const { f, calls } = mock(answers);
       await publishTikTok({ ...base(f), fetchBytes: async () => new Uint8Array(mb * MB) });
-      expect(JSON.parse(String(calls[0].init!.body)).source_info.total_chunk_count).toBe(chunks);
-      expect(calls).toHaveLength(chunks + 1);
-      expect((calls[chunks].init!.headers as Record<string, string>)["content-range"]).toMatch(new RegExp(`-${mb * MB - 1}/${mb * MB}$`));
+      expect(JSON.parse(String(calls[1].init!.body)).source_info.total_chunk_count).toBe(chunks);
+      expect(calls).toHaveLength(chunks + 2);
+      expect((calls[chunks + 1].init!.headers as Record<string, string>)["content-range"]).toMatch(new RegExp(`-${mb * MB - 1}/${mb * MB}$`));
     }
   });
   it("a network refusal becomes a short code", async () => {
@@ -74,6 +79,37 @@ describe("adapters", () => {
     await expect(publishFacebook(base(f))).rejects.toBeInstanceOf(PublishError);
     const { f: f2 } = mock([ok({}, {}, 403)]);
     await expect(publishFacebook(base(f2))).rejects.toMatchObject({ code: "fb_start_403" });
+  });
+});
+
+describe("why a network refused", () => {
+  const google = (reason: string) => ({ error: { code: 403, errors: [{ reason }] } });
+  it("a full quota does not ask the teacher to connect again, an ended login does", () => {
+    expect(refusalReason(google("quotaExceeded"))).toBe("rate_limited");
+    expect(refusalReason(google("insufficientPermissions"))).toBe("needs_reconnect");
+    expect(refusalReason({ error: { code: 190 } })).toBe("needs_reconnect"); // Meta, sent with HTTP 400
+    expect(refusalReason({ error: { code: 4 } })).toBe("rate_limited");
+    expect(refusalReason({ error: { code: 100 } })).toBeNull();
+    expect(refusalReason({ error: { code: "access_token_invalid" } })).toBe("needs_reconnect");
+    expect(refusalReason({ error: { code: "unaudited_client_can_only_post_to_private_accounts" } })).toBe("tt_not_audited");
+    expect(refusalReason({})).toBeNull();
+  });
+  it("tiktok: a private account stops before anything is uploaded", async () => {
+    const { f, calls } = mock([creator(["FOLLOWER_OF_CREATOR", "SELF_ONLY"])]);
+    await expect(publishTikTok(base(f))).rejects.toMatchObject({ code: "tt_private_account", ambiguous: false });
+    expect(calls).toHaveLength(1);
+  });
+  it("youtube: the signs it refuses are taken out, and an emoji is not cut in half", async () => {
+    const { f, calls } = mock([new Response(null, { status: 200, headers: { location: "https://up/yt" } }), ok({ id: "Y" })]);
+    await publishYouTube({ ...base(f), caption: `<b>${"א".repeat(88)}😀 סוף` });
+    const { snippet } = JSON.parse(String(calls[0].init!.body));
+    expect(snippet.title + snippet.description).not.toMatch(/[<>]/);
+    expect(snippet.title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    expect(snippet.title.length).toBeLessThanOrEqual(100);
+  });
+  it("each reason has words the teacher understands", () => {
+    for (const c of ["rate_limited", "no_channel", "tt_private_account", "tt_not_audited", "tt_banned", "no_video_file"]) expect(postErrorText(c)).not.toContain("קוד תקלה");
+    expect(postErrorText("yt_init_403")).toContain("קוד תקלה");
   });
 });
 
@@ -96,7 +132,7 @@ describe("ambiguous failures: the post may already be live", () => {
     const yt = (r: Response) => mock([new Response(null, { status: 200, headers: { location: "https://up/yt" } }), r]).f;
     await expect(publishYouTube(base(yt(ok({}, {}, 503))))).rejects.toMatchObject({ ambiguous: true });
     await expect(publishYouTube(base(yt(ok({}, {}, 403))))).rejects.toMatchObject({ ambiguous: false });
-    const tt = (r: Response) => mock([ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), r]).f;
+    const tt = (r: Response) => mock([creator(), ok({ data: { publish_id: "T", upload_url: "https://up/tt" } }), r]).f;
     await expect(publishTikTok(base(tt(new Response(null, { status: 500 }))))).rejects.toMatchObject({ code: "tt_upload_500", ambiguous: true });
     await expect(publishTikTok(base(tt(new Response(null, { status: 400 }))))).rejects.toMatchObject({ ambiguous: false });
   });

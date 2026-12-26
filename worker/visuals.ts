@@ -21,14 +21,19 @@ async function signPng(id: string, to: string, svg: string) {
 async function sceneClip(id: "crosswalk" | "intersection", seconds: number, to: string) {
   const fps = 30, frames = Math.round(seconds * fps);
   const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", to]);
-  const done = new Promise<void>((res, rej) => ff.on("close", (c) => (c === 0 ? res() : rej(new Error("scene_failed")))));
+  const done = new Promise<void>((res, rej) => {
+    ff.on("error", () => rej(new Error("scene_failed")));
+    ff.on("close", (c) => (c === 0 ? res() : rej(new Error("scene_failed"))));
+  });
+  done.catch(() => undefined); // reported by the awaits below
   ff.stdin.on("error", () => {});
   const canvas = createCanvas(SCENE_SIZE, SCENE_SIZE);
   const ctx = canvas.getContext("2d");
   for (let f = 0; f < frames; f++) {
     drawScene(ctx, id, f / fps, seconds);
     const buf = Buffer.from(ctx.getImageData(0, 0, SCENE_SIZE, SCENE_SIZE).data.buffer);
-    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once("drain", r));
+    // If ffmpeg stopped, "drain" never comes: `done` ends the wait.
+    if (!ff.stdin.write(buf)) await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), done]);
   }
   ff.stdin.end();
   await done;

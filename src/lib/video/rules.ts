@@ -29,6 +29,19 @@ export function checkVideoRequest(name: unknown, size: unknown, type: unknown):
 
 import { LIMIT_ERRORS } from "../plans/rules";
 
+/** What the teacher reads when the work on a video failed. Other codes are shown as they are, for support. */
+const WORK_ERRORS: Record<string, string> = {
+  ...LIMIT_ERRORS,
+  no_speech: "לא שמענו דיבור בסרטון, ולכן אין מה לערוך. כדאי לבדוק שהמיקרופון עבד ולהעלות סרטון אחר.",
+  no_audio: "אין קול בסרטון הזה, ולכן אי אפשר לערוך אותו. כדאי להעלות סרטון עם קול.",
+  too_long: "הסרטון ארוך מדי לעריכה. כדאי לקצר אותו ולהעלות שוב.",
+  bad_duration: "לא הצלחנו לקרוא את הקובץ. כדאי לשמור אותו כ-MP4 ולהעלות שוב.",
+  interrupted: "העבודה על הסרטון נעצרה באמצע. אפשר לנסות שוב.",
+};
+/** The file itself is the problem: editing it again gives the same result, so no edit button is shown. */
+export const isFileProblem = (code: string | null) => ["no_speech", "no_audio", "too_long", "bad_duration"].includes(code ?? "");
+export const workErrorText = (code: string | null) => (code && WORK_ERRORS[code]) || `העריכה נכשלה${code ? ` (${code})` : ""}. אפשר לנסות שוב.`;
+
 export const VIDEO_ERRORS: Record<string, string> = {
   ...LIMIT_ERRORS,
   bad_type: "אפשר להעלות סרטון בפורמט MP4, MOV או WEBM בלבד.",

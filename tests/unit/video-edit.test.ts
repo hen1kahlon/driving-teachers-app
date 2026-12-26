@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildAss } from "../../src/lib/video/ass";
-import { renderArgs } from "../../src/lib/video/ffmpeg";
+import { buildAss, captionLines } from "../../src/lib/video/ass";
+import { filterPath, renderArgs } from "../../src/lib/video/ffmpeg";
 import { emojiFor, groupWords, keepSegments, remapWords, totalLength, type Word } from "../../src/lib/video/words";
 
 const W = (w: string, s: number, e: number): Word => ({ w, s, e });
@@ -20,6 +20,12 @@ describe("silence cutting", () => {
     expect(out[2].s).toBeLessThan(words[2].s);
     expect(out[2].s).toBeGreaterThan(out[1].e);
     expect(totalLength(segs)).toBeLessThan(10);
+  });
+  it("keeps the last word when the transcription ends it after the video", () => {
+    const late = [W("שלום", 1, 1.4), W("סוף", 1.5, 2.3)];
+    const out = remapWords(late, keepSegments(late, 2));
+    expect(out.map((x) => x.w)).toEqual(["שלום", "סוף"]);
+    expect(out[1].e).toBeLessThanOrEqual(totalLength(keepSegments(late, 2)));
   });
   it("no words means nothing to keep", () => {
     expect(keepSegments([], 10)).toEqual([]);
@@ -48,6 +54,21 @@ describe("captions", () => {
     expect(ass).toMatch(/Dialogue: 0,0:00:00.00,.*\{\\c&H00D7FF&\}אופנוע/);
     expect(ass).toContain("חן\\Nאשקלון\\N050-1234567");
   });
+  // Seen in a rendered video: without these two the words of a Hebrew sentence stand in reverse order.
+  it("Hebrew captions run from right to left, also when they start with an English word", () => {
+    const ass = buildAss([W("WhatsApp", 0, 0.5), W("נוח", 0.6, 1)], 1.2, "clean", { name: "", city: "", phone: "" });
+    expect(ass.split("\n").find((l) => l.startsWith("Style: Cap"))).toMatch(/,-1$/);
+    expect(ass).toMatch(/,,\u200F\{[^}]*\}WhatsApp \{[^}]*\}נוח/);
+  });
+  it("two groups are never on the screen together", () => {
+    const ass = buildAss([W("סוף.", 0, 0.5), W("התחלה", 0.55, 1)], 1.5, "clean", { name: "", city: "", phone: "" });
+    const [a, b] = ass.split("\n").filter((l) => l.startsWith("Dialogue")).map((l) => l.split(","));
+    expect(a[2] <= b[1]).toBe(true);
+  });
+  it("long words go to a second line, short ones stay in one", () => {
+    expect(captionLines(["שלום", "לכולם"])).toEqual([[0, 1]]);
+    expect(captionLines(["והתמודדויות", "באוטוסטרדות", "ובהצטלבויות"])).toHaveLength(2);
+  });
   it("transcript text cannot inject ASS commands", () => {
     const ass = buildAss([W("{\\an8}hi\nthere", 0, 0.5)], 1, "clean", { name: "", city: "", phone: "" });
     expect(ass).not.toContain("{\\an8}");
@@ -61,6 +82,10 @@ describe("captions", () => {
 });
 
 describe("ffmpeg plan", () => {
+  it("a Windows path is escaped inside the filter", () => {
+    expect(filterPath("C:\\Temp\\c.ass")).toBe("C\\\\:/Temp/c.ass");
+    expect(filterPath("/tmp/vid-1/c.ass")).toBe("/tmp/vid-1/c.ass");
+  });
   it("cuts every kept part and ends with the output file", () => {
     const a = renderArgs("in.mp4", "c.ass", [{ from: 0, to: 2 }, { from: 5, to: 7 }], "out.mp4", "fonts");
     const f = a[a.indexOf("-filter_complex") + 1];
