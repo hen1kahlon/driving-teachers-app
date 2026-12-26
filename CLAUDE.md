@@ -21,7 +21,7 @@
 | דוחות הכנסות | `docs/income-import.md` | `src/lib/income`, `src/app/income` |
 | הוצאות, סריקה ו-OCR | `docs/expenses.md`, `docs/ocr-benchmark.md` | `src/lib/expenses`, `src/lib/scan`, `src/app/expenses` |
 | הרשמה, פרופיל ופרטי העסק | `docs/tax-spec.md` סעיף 2 | `src/app/profile`, `src/lib/profile.ts`, `src/lib/validation.ts` |
-| מע"מ, מקדמות ודוח שנתי | `docs/tax-spec.md`, `docs/tax-rules.md` | `src/lib/tax`, `src/app/deadlines` (מועדים וסכומים בלבד) |
+| מע"מ, מקדמות ודוח שנתי | `docs/tax-spec.md`, `docs/tax-rules.md` | `src/lib/tax`, `src/app/deadlines`, `src/app/vat` |
 | חבילה לרואה החשבון | `docs/accountant-package.md` | `src/lib/accountant`, `src/app/accountant` |
 | "מה צריך תשומת לב" | `docs/digest.md` | `src/lib/digest`, `src/app/home` |
 | דוח חודשי | `docs/monthly-report.md` | `src/lib/report`, `src/app/report` |

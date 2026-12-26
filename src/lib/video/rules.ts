@@ -16,6 +16,9 @@ export const STATUS_HE = {
   expired: "הקבצים נמחקו",
 } as const;
 
+/** In the queue for more than an hour: most likely nothing is working on it, and the teacher should know. */
+export const waitsLong = (since: string, now = Date.now()) => now - Date.parse(since) > 3_600_000;
+
 export function checkVideoRequest(name: unknown, size: unknown, type: unknown):
   { ok: true; title: string; size: number; type: (typeof VIDEO_TYPES)[number] } | { ok: false; code: "bad_type" | "empty" | "too_large" } {
   const t = VIDEO_TYPES.find((x) => x === type);

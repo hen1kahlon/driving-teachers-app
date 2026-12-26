@@ -25,7 +25,7 @@ export function expectedToExtraction(e: Expected): Extraction {
     return {
       readable: false, is_expense_document: true, document_type: "other", vendor_name: null, vendor_business_id: null,
       date: null, time: null, total_amount: null, vat_amount: null, amount_before_vat: null, invoice_number: null,
-      transaction_number: null, category: "other", vehicle_number: null, customer_business_ids: [],
+      allocation_number: null, transaction_number: null, category: "other", vehicle_number: null, customer_business_ids: [],
     };
   }
   return {
@@ -40,6 +40,7 @@ export function expectedToExtraction(e: Expected): Extraction {
     vat_amount: e.vat_amount ?? null,
     amount_before_vat: e.amount_before_vat ?? null,
     invoice_number: e.invoice_number ?? null,
+    allocation_number: e.allocation_number ?? null,
     transaction_number: e.transaction_number ?? null,
     category: e.category ?? "other",
     vehicle_number: e.vehicle_number ?? null,

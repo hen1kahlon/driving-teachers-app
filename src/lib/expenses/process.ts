@@ -164,6 +164,8 @@ export async function processPendingPages(
         vendor_name_enc: enc("vendor", read?.vendor_name),
         vendor_business_id_enc: enc("vendor_id", read?.vendor_business_id),
         invoice_number_enc: enc("invoice", read?.invoice_number),
+        // Nine digits or nothing: a number that was read wrongly must not allow a deduction.
+        allocation_number_enc: enc("allocation", /^\d{9}$/.test(read?.allocation_number ?? "") ? read!.allocation_number : null),
         transaction_number_enc: enc("txn", read?.transaction_number),
         vehicle_number_enc: enc("vehicle", read?.vehicle_number),
         flags,

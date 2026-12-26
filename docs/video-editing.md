@@ -14,6 +14,8 @@ Faults the teacher can understand (`WORK_ERRORS` in `rules.ts`): no sound in the
 
 Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription.
 
+A video that waits in the queue for more than an hour says so on its page (`waitsLong`): usually the worker is not running.
+
 ## Transcription services
 
 `src/lib/video/transcribe.ts` hides three services behind one function: Soniox (`stt-async-v6`, Europe), ElevenLabs (`scribe_v3`) and OpenAI (`whisper-1`, closes on 2027-02-26, a temporary fallback). `TRANSCRIBE_PROVIDER` picks one; when it is empty, the first that has a key. A wrong name stops the work and never moves the audio to another service. Every fault is a code that starts with `transcribe_`, and gives the minutes back.

@@ -56,6 +56,7 @@ export function DeadlinesView({ data, today, onFiled, onUndo }: { data: LoadedDe
                 אם את/ה מגיש/ה דוח מפורט, המועד הוא {shortDate(d.dueIfDetailed)}. <Link href="/profile">עדכון בפרופיל</Link>
               </p>
             )}
+            {d.variant !== "fixed" && <p><Link href={`/vat?month=${d.periodEnd.slice(0, 7)}`}>{d.kind === "vat" ? "המספרים לדוח" : "חישוב המקדמה"}</Link></p>}
             <a href={FILE_AT[d.variant]} target="_blank" rel="noreferrer">לאתר רשות המסים</a>
             <MarkButton d={d} action={onFiled} label={d.variant === "fixed" ? "שילמתי" : "הגשתי"} className="btn secondary" />
           </div>
