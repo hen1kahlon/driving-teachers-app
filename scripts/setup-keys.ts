@@ -11,6 +11,8 @@ import { withSetting } from "../src/lib/connections/env-file";
 const VIDEO_ONLY = process.argv.includes("--video");
 /** The keys of the site in one window, with no questions in the terminal: setup-connect.cmd */
 const SITE_ONLY = process.argv.includes("--site");
+/** Services named after it are asked again although they are saved: setup-connect.cmd tiktok */
+const AGAIN = process.argv.slice(process.argv.indexOf("--site") + 1);
 const PROJECT = "driving-teachers-app";
 const SITE = "https://driving-teachers-app.vercel.app";
 const WORKER_FILE = ".env.worker";
@@ -160,10 +162,10 @@ function siteGroups(existing: string): WindowGroup[] {
     meta: "בדף: Show ליד App secret, ואז מעתיקים",
     google: "בדף: פותחים את ה-Client ומעתיקים את שני הערכים",
     anthropic: "בדף: Create key, ואז מעתיקים",
-    tiktok: "אם אין עדיין חשבון מפתח, משאירים ריק",
+    tiktok: "בדף: בוחרים Sandbox למעלה, ומעתיקים משם את שני הערכים",
   };
   return ["meta", "google", "anthropic", "tiktok"].map((id) => GROUPS.find((g) => g.id === id)!)
-    .filter((g) => !g.ask.every((a) => new RegExp(`\\b${a.name}\\b`).test(existing)))
+    .filter((g) => (AGAIN.length ? AGAIN.includes(g.id) && !existing.includes(`saved now: ${g.id}`) : !g.ask.every((a) => new RegExp(`\\b${a.name}\\b`).test(existing))))
     .map((g) => ({
       id: g.id, title: g.title, hint: hint[g.id], page: (g.id === "meta" && known.META_PAGE) || g.open!,
       fields: g.ask.map((a) => ({ name: a.name, label: a.text.replace("המפתח של Claude", "API key"), looks: LOOKS[a.name], secret: !/_ID$/.test(a.name), known: known[a.name] })),
@@ -184,7 +186,7 @@ async function siteKeys(existing: string): Promise<boolean> {
       const values = Object.fromEntries(g.fields.filter((f) => got[f.name]).map((f) => [f.name, got[f.name]]));
       if (Object.keys(values).length < g.fields.length) continue;
       if (await refused(g.id, values)) { message = `${g.title}: הערכים לא התקבלו. כדאי להעתיק שוב.`; continue; }
-      for (const [name, value] of Object.entries(values)) if (await toVercel(name, value)) { changed = true; done += `\n${name}`; }
+      for (const [name, value] of Object.entries(values)) if (await toVercel(name, value)) { changed = true; done += `\n${name}\nsaved now: ${g.id}`; }
     }
     if (!message) break;
   }

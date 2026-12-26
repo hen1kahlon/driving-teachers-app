@@ -3,5 +3,5 @@ rem Double-click to connect the site: Facebook and Instagram, YouTube, TikTok, r
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist node_modules call npm ci
-call npm run --silent setup:connect
+call npm run --silent setup:connect -- %*
 pause
