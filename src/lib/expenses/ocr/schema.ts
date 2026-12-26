@@ -12,7 +12,7 @@ export const DOCUMENT_TYPES = ["tax_invoice", "tax_invoice_receipt", "receipt", 
 export const extractionSchema = z.object({
   readable: z.boolean().describe("false if the page is too blurry, cut or damaged to read the total and the date"),
   is_expense_document: z.boolean().describe("true for a receipt, invoice or credit note; false for anything else"),
-  document_type: z.enum(DOCUMENT_TYPES),
+  document_type: z.enum(DOCUMENT_TYPES).describe("by the title printed on the document: חשבונית מס / קבלה or חשבונית מס קבלה = tax_invoice_receipt, also when its number is titled מס' קבלה; חשבונית מס = tax_invoice; קבלה without the words חשבונית מס = receipt; חשבונית זיכוי = credit_note"),
   vendor_name: z.string().nullable().describe("the business that issued the document, as printed, in Hebrew if printed in Hebrew"),
   vendor_business_id: z.string().nullable().describe("the issuer's ח.פ / ע.מ / עוסק מורשה number, digits only"),
   date: z.string().nullable().describe("document date as YYYY-MM-DD; Israeli documents print DD/MM/YYYY"),

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
-import { evaluatePage, flagsAfterEdit, vatFits } from "@/lib/expenses/checks";
+import { evaluatePage, flagsAfterEdit, sureDocumentType, vatFits } from "@/lib/expenses/checks";
 import { isPossibleDuplicate, type DupFields } from "@/lib/expenses/duplicates";
 import { createAnthropicOcr, costUsd, pickOcrModel } from "@/lib/expenses/ocr/anthropic";
 import { createFixtureOcr, expectedToExtraction, loadFixturePages } from "@/lib/expenses/ocr/fixtures";
@@ -24,6 +24,16 @@ const page = (f: string, i: number) => pages.find((p) => p.file === f && p.index
 const dupFields = (e: Extraction): DupFields => ({
   date: e.date, time: e.time, totalAgorot: e.total_amount === null ? null : Math.round(e.total_amount * 100),
   vendorName: e.vendor_name, vendorBusinessId: e.vendor_business_id, invoiceNumber: e.invoice_number, transactionNumber: e.transaction_number,
+});
+
+describe("what kind of document it is", () => {
+  it("leaves a receipt that shows VAT to the teacher, because its title may have been misread", () => {
+    expect(sureDocumentType({ document_type: "receipt", vat_amount: 39.92 })).toBeNull();
+    expect(sureDocumentType({ document_type: "receipt", vat_amount: 0 })).toBe("receipt");
+    expect(sureDocumentType({ document_type: "receipt", vat_amount: null })).toBe("receipt");
+    expect(sureDocumentType({ document_type: "tax_invoice_receipt", vat_amount: 39.92 })).toBe("tax_invoice_receipt");
+    expect(sureDocumentType(null)).toBeNull();
+  });
 });
 
 describe("splitting uploads into pages", () => {

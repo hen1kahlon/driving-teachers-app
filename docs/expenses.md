@@ -71,3 +71,5 @@
 ## מע"מ של הוצאה
 
 בדף ההוצאה המורה מסמן סוג מסמך, כמה מע"מ לנכות, אם זה ציוד, ומספר הקצאה. הסריקה מזהה מספר הקצאה רק כשהוא מודפס בכותרת הזו ובן 9 ספרות. הכללים: `tax-spec.md`, סעיף 4.
+
+**Document type.** The model decides it by the printed title. A page read as a plain receipt that also shows VAT is saved without a type, and the VAT report asks the teacher whether it is a tax invoice, so VAT is never dropped because of a misread title (`sureDocumentType` in `checks.ts`).

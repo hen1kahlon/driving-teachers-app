@@ -18,13 +18,14 @@ import { FIXTURE_DIR, expectedToExtraction, loadFixturePages } from "../src/lib/
 import type { Extraction } from "../src/lib/expenses/ocr/schema";
 
 const FIELDS = [
-  "readable", "vendor_name", "vendor_business_id", "date", "time", "total_amount", "vat_amount",
+  "readable", "document_type", "vendor_name", "vendor_business_id", "date", "time", "total_amount", "vat_amount",
   "invoice_number", "transaction_number", "category", "vehicle_number",
 ] as const;
 type Field = (typeof FIELDS)[number];
 
 const FIELD_HE: Record<Field, string> = {
   readable: "זיהוי עמוד לא קריא",
+  document_type: "סוג המסמך",
   vendor_name: "שם ספק (עברית)",
   vendor_business_id: "ח.פ ספק",
   date: "תאריך",
