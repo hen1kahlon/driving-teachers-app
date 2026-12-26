@@ -49,6 +49,13 @@ input[dir="ltr"] { text-align: right; }
 .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
 .tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-size: 1rem; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+.tabs a { flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--text); text-align: center; text-decoration: none; font-weight: 600; }
+.tabs a small { display: block; font-weight: 400; }
+.tabs a[aria-current="page"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+.goals { list-style: none; padding: 0; margin: 0; }
+.goals a { display: flex; gap: 10px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--bg); text-decoration: none; }
+.goals li:last-child a { border-bottom: none; }
+.lesson-film { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius); background: #fff; }
 .copy-list { list-style: none; padding: 0; margin: 6px 0 0; }
 .copy-list .row { align-items: center; }
 .list { list-style: none; padding: 0; margin: 6px 0 0; border: 1px solid var(--border); border-radius: 10px; max-height: 240px; overflow-y: auto; background: #fff; }

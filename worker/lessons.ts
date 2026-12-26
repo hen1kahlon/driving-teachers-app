@@ -1,5 +1,6 @@
 // Makes, for every goal of the student card, one picture with its stages, and one video of all of them.
 // npm run lessons -- <folder> [stage]      for example: npm run lessons -- private/lessons ב
+// npm run lessons:site                     the small films of the lessons screen. Run it again after a change in an animation.
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -47,39 +48,76 @@ function picture(l: Lesson, signs: SceneSigns): Buffer {
   return canvas.toBuffer("image/png");
 }
 
-async function film(lessons: Lesson[], signs: SceneSigns, to: string) {
-  const fps = 30, H = 1350;
-  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-movflags", "+faststart", to], { stdio: ["pipe", "ignore", "inherit"] });
+const FPS = 30;
+
+/** Opens a film file and returns how to add a frame and how to finish. */
+function filmFile(w: number, h: number, to: string, quality: string[]) {
+  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${w}x${h}`, "-r", String(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", ...quality, "-movflags", "+faststart", to], { stdio: ["pipe", "ignore", "inherit"] });
   const done = new Promise<void>((res, rej) => { ff.on("error", rej); ff.on("close", (c) => (c === 0 ? res() : rej(new Error("film_failed")))); });
   done.catch(() => undefined);
   ff.stdin.on("error", () => {});
+  return {
+    async add(ctx: SKRSContext2D) {
+      const frame = Buffer.from(ctx.getImageData(0, 0, w, h).data.buffer);
+      if (!ff.stdin.write(frame)) await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), done]);
+    },
+    async end() {
+      ff.stdin.end();
+      await done;
+    },
+  };
+}
+
+/** One film for one goal, for the lessons screen: only the animation, on the white of the card. */
+async function siteFilm(l: Lesson, signs: SceneSigns, dir: string) {
+  const size = 720, out = filmFile(size, size, join(dir, `${l.scene}.mp4`), ["-preset", "slow", "-crf", "26"]);
+  const canvas = createCanvas(size, size), ctx = canvas.getContext("2d");
+  const one = createCanvas(size, size), big = one.getContext("2d");
+  big.scale(size / SCENE_SIZE, size / SCENE_SIZE);
+  for (let f = 0; f < SCENE_SECONDS[l.scene] * FPS; f++) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, size, size);
+    // No fading: the first frame is what a phone shows before the film plays.
+    drawScene(big, l.scene, Math.max(f / FPS, 0.35), Infinity, signs);
+    ctx.drawImage(one, 0, 0);
+    await out.add(ctx);
+  }
+  await out.end();
+}
+
+async function film(lessons: Lesson[], signs: SceneSigns, to: string) {
+  const H = 1350, out = filmFile(W, H, to, ["-preset", "veryfast"]);
   const canvas = createCanvas(W, H), ctx = canvas.getContext("2d");
   const one = createCanvas(SCENE_SIZE * 2 - 60, SCENE_SIZE * 2 - 60), big = one.getContext("2d");
   const zoom = one.width / SCENE_SIZE;
   for (const l of lessons) {
-    for (let f = 0; f < SCENE_SECONDS[l.scene] * fps; f++) {
+    for (let f = 0; f < SCENE_SECONDS[l.scene] * FPS; f++) {
       ctx.fillStyle = BACK;
       ctx.fillRect(0, 0, W, H);
       text(ctx, l.title, W / 2, 110, 68);
       text(ctx, place(l), W / 2, 195, 36, "#bfdbfe");
       big.setTransform(zoom, 0, 0, zoom, 0, 0);
-      drawScene(big, l.scene, f / fps, SCENE_SECONDS[l.scene], signs);
+      drawScene(big, l.scene, f / FPS, SCENE_SECONDS[l.scene], signs);
       ctx.drawImage(one, 30, 270);
-      const frame = Buffer.from(ctx.getImageData(0, 0, W, H).data.buffer);
-      if (!ff.stdin.write(frame)) await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), done]);
+      await out.add(ctx);
     }
   }
-  ff.stdin.end();
-  await done;
+  await out.end();
 }
 
 async function main() {
-  const [dir, stage] = process.argv.slice(2);
+  const [dir, stage] = process.argv.slice(2).filter((a) => a !== "--site");
   if (!dir) throw new Error("npm run lessons -- <folder> [stage]");
   GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts");
   const ready = LESSONS.filter((l) => !stage || l.stage === stage);
   const signs = await sceneSigns(ready.map((l) => l.scene));
   await mkdir(dir, { recursive: true });
+  if (process.argv.includes("--site")) {
+    const left = [...ready];
+    await Promise.all([1, 2, 3].map(async () => { for (let l = left.shift(); l; l = left.shift()) await siteFilm(l, signs, dir); }));
+    console.log(`${ready.length} films`);
+    return;
+  }
   for (const l of ready) await writeFile(join(dir, `${l.stage}-${l.chapter}-${l.n} ${l.title.replace(/[\\/:*?"<>|]/g, "")}.png`), picture(l, signs));
   await film(ready, signs, join(dir, `animations${stage ? `-${stage}` : ""}.mp4`));
   console.log(`${ready.length} goals`);

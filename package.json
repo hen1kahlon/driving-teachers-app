@@ -17,6 +17,7 @@
     "setup:video": "tsx scripts/setup-keys.ts --video",
     "worker:check": "tsx --env-file=.env.worker worker/check.ts",
     "lessons": "tsx worker/lessons.ts",
+    "lessons:site": "tsx worker/lessons.ts public/lesson-films --site",
     "edit:file": "tsx --env-file=.env.worker worker/edit-file.ts",
     "transcribe:compare": "tsx --env-file=.env.worker worker/compare-transcribe.ts"
   },
