@@ -2,7 +2,7 @@ import type { CheckResult } from "./checks";
 import { formatShekels } from "./text";
 
 const rowsText = (rows?: number[]) =>
-  rows && rows.length ? ` (שורות ${rows.slice(0, 12).join(", ")}${rows.length > 12 ? " ועוד" : ""})` : "";
+  rows && rows.length === 1 ? ` (שורה ${rows[0]})` : rows && rows.length ? ` (שורות ${rows.slice(0, 12).join(", ")}${rows.length > 12 ? " ועוד" : ""})` : "";
 
 const COLUMN_HE: Record<string, string> = {
   amount: "הסכום הכולל",

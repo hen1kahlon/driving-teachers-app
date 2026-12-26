@@ -14,6 +14,8 @@ import { buildMonthlyReport, type Change } from "@/lib/report/monthly";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 
+export const metadata = { title: "איך העסק שלי" };
+
 const ag = (n: number) => `${fmtMoney(n / 100)} ₪`;
 
 function Delta({ c, goodWhenUp }: { c: Change; goodWhenUp: boolean }) {

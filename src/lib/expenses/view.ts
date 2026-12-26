@@ -68,4 +68,4 @@ export async function signedInTeacher(): Promise<string | null> {
 
 export const fmtMoney = (n: number | string | null) =>
   n === null || n === undefined ? "" : Number(n).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const fmtDay = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+export const fmtDay = (d: string | null) => (d ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");

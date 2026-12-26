@@ -75,7 +75,12 @@ export async function buildWorkbook(args: {
     ]);
   }
   const last = sum.rowCount;
-  const totals = sum.addRow(["סה\"כ", ...["B", "C", "D", "E", "F", "G", "H"].map((c) => ({ formula: `SUM(${c}${first}:${c}${last})` }))]);
+  // The result is saved next to the formula: a preview on a phone or in the mail does not calculate, and showed an empty total.
+  const totals = sum.addRow(["סה\"כ", ...["B", "C", "D", "E", "F", "G", "H"].map((c, i) => {
+    let agorot = 0;
+    for (let r = first; r <= last; r++) agorot += Math.round(Number(sum.getCell(r, i + 2).value ?? 0) * 100);
+    return { formula: `SUM(${c}${first}:${c}${last})`, result: agorot / 100 };
+  })]);
   totals.font = { bold: true };
   sum.addRow([]);
   header(sum.addRow(["הוצאות לפי סוג", "מספר מסמכים", "לפני מע\"מ", "מע\"מ", "כולל מע\"מ"]));

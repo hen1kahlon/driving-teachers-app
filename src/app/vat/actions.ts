@@ -39,6 +39,9 @@ const pageSchema = z.object({
   equipment: z.literal("on").optional().catch(undefined),
   // Israel's allocation number has nine digits. Anything else is refused, not trimmed.
   allocation: z.string().trim().regex(/^(\d{9})?$/).default(""),
+  // Absent: an older open form. What is saved stays.
+  supplierId: z.string().trim().regex(/^(\d{9})?$/).optional(),
+  invoiceNumber: z.string().trim().max(40).optional(),
 });
 
 /** The answers about the VAT of one document. */
@@ -47,8 +50,9 @@ export async function savePageVat(pageId: string, form: FormData) {
   if (!teacherId) redirect("/login");
   if (!/^[0-9a-f-]{36}$/.test(pageId)) redirect("/expenses");
   const v = pageSchema.safeParse(Object.fromEntries(form));
-  if (!v.success) redirect(`/expenses/page/${pageId}?e=allocation`);
+  if (!v.success) redirect(`/expenses/page/${pageId}?e=${v.error.issues[0]?.path[0] === "allocation" ? "allocation" : "invoice"}`);
   const key = await getOrCreateDataKey(teacherId);
+  const enc = (field: string, value: string) => (value ? encryptWithKey(key, value, { teacherId, field: `expense_${field}:${pageId}` }) : null);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("expense_pages")
@@ -56,7 +60,9 @@ export async function savePageVat(pageId: string, form: FormData) {
       ...(v.data.documentType ? { document_type: v.data.documentType } : {}),
       vat_share: v.data.share,
       is_equipment: v.data.equipment === "on",
-      allocation_number_enc: v.data.allocation ? encryptWithKey(key, v.data.allocation, { teacherId, field: `expense_allocation:${pageId}` }) : null,
+      allocation_number_enc: enc("allocation", v.data.allocation),
+      ...(v.data.supplierId === undefined ? {} : { vendor_business_id_enc: enc("vendor_id", v.data.supplierId) }),
+      ...(v.data.invoiceNumber === undefined ? {} : { invoice_number_enc: enc("invoice", v.data.invoiceNumber) }),
     })
     .eq("id", pageId)
     .select("id, month");

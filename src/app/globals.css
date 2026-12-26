@@ -3,7 +3,7 @@
   --card: #ffffff;
   --text: #1c2430;
   --muted: #5b6573;
-  --primary: #1f6feb;
+  --primary: #1a5fd0;
   --primary-text: #ffffff;
   --danger: #b42318;
   --warn-bg: #fff4e5;
@@ -49,6 +49,8 @@ input[dir="ltr"] { text-align: right; }
 .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
 .tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-size: 1rem; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+.copy-list { list-style: none; padding: 0; margin: 6px 0 0; }
+.copy-list .row { align-items: center; }
 .list { list-style: none; padding: 0; margin: 6px 0 0; border: 1px solid var(--border); border-radius: 10px; max-height: 240px; overflow-y: auto; background: #fff; }
 .list li button { width: 100%; text-align: right; padding: 12px; border: none; background: none; font-size: 1rem; cursor: pointer; border-bottom: 1px solid var(--bg); }
 .list li button:hover, .list li button:focus { background: #eef4ff; }
@@ -62,9 +64,10 @@ input[dir="ltr"] { text-align: right; }
 .warn { color: var(--warn-text); }
 .report-row { display: block; color: inherit; text-decoration: none; }
 .line { border-bottom: 1px solid var(--bg); padding: 6px 0; }
-.btn.small { width: auto; padding: 4px 8px; margin: 0; font-size: 0.95rem; }
+.btn.small { width: auto; min-height: 36px; padding: 6px 12px; margin: 0; font-size: 0.95rem; }
 .btn.danger { color: var(--danger); border-color: var(--danger); }
-details summary { cursor: pointer; font-weight: 600; }
+details summary { cursor: pointer; font-weight: 600; padding: 9px 0; }
+.confirm > summary.btn { padding: 12px; }
 label.check { font-weight: 500; }
 .confirm summary { list-style: none; }
 .confirm summary::-webkit-details-marker { display: none; }

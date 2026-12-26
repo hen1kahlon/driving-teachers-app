@@ -17,6 +17,8 @@ import { ASK_HE, SHARE_HE, VAT_FORM, VAT_SHARES, WHY_HE, type Blocker } from "@/
 import { CopyButton } from "./CopyButton";
 import { saveShares } from "./actions";
 
+export const metadata = { title: "דוח המע\"מ שלי" };
+
 const VAT_SITE = "https://www.gov.il/he/service/reporting-or-payment-of-vat-reports";
 const ils = (n: number) => `${n.toLocaleString("he-IL")} ₪`;
 
@@ -113,6 +115,14 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
       {ready && (
         <div className="card">
           <h2>המספרים לדוח</h2>
+          {(data.gaps.months.length > 0 || data.gaps.until) && (
+            <div className="banner" role="note">
+              <strong>לבדוק לפני שמגישים:</strong>{" "}
+              {data.gaps.months.length > 0 && <>אין הכנסות מ{data.gaps.months.map(monthLabel).join(" ומ")}. </>}
+              {data.gaps.until && <>דוחות ההכנסות שנקלטו מגיעים רק עד {fmtDay(data.gaps.until)}. </>}
+              אם היו שיעורים בזמן הזה, חסר דוח הכנסות והמספרים נמוכים מדי. <Link href="/income">להעלאת דוח</Link>
+            </div>
+          )}
           {data.detailed === "yes" && <p className="warn">סימנת שאת/ה מגיש/ה דוח מפורט. קובץ לדוח מפורט עוד לא נבנה, והמספרים כאן הם לבדיקה בלבד.</p>}
           {VAT_FORM.map((f) => (
             <div className="row" key={f.key} style={{ alignItems: "center" }}>
@@ -133,7 +143,7 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
           <p className="muted">
             לפי {qty(report.incomeDocs, "מסמך הכנסה אחד", "מסמכי הכנסה")} ו-{qty(report.expenses.length, "מסמך הוצאה אחד", "מסמכי הוצאה")}. כל מספר מעוגל לשקל שלם, והסכום הסופי הוא המע&quot;מ על העסקאות פחות שתי שורות התשומות.
           </p>
-          {report.incomeDocs === 0 && <p className="warn">לא נקלטו הכנסות בתקופה הזו. אם היו, חסר דוח הכנסות.</p>}
+
           {deadline && !filed && <p className="muted">{deadlineTitle(deadline)}: {dueText(deadline.due, today)}.</p>}
           <a className="btn secondary" href={VAT_SITE} target="_blank" rel="noreferrer">לאתר רשות המסים</a>
           {canMark && (

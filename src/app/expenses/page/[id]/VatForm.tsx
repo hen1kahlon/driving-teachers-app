@@ -25,6 +25,11 @@ export function VatForm({ p }: { p: PageView }) {
           <input type="checkbox" name="equipment" defaultChecked={p.is_equipment} style={{ width: "auto" }} />
           זה ציוד לשנים, כמו מחשב או ריהוט
         </label>
+        <label htmlFor="supplierId">מספר העוסק של הספק (9 ספרות)</label>
+        <input id="supplierId" name="supplierId" inputMode="numeric" dir="ltr" pattern="[0-9]{9}" maxLength={9} defaultValue={p.vendorBusinessId ?? ""} />
+        <label htmlFor="invoiceNumber">מספר החשבונית</label>
+        <input id="invoiceNumber" name="invoiceNumber" dir="ltr" maxLength={40} defaultValue={p.invoiceNumber ?? ""} />
+        <p className="muted">בלי שני המספרים האלה אי אפשר לנכות מע&quot;מ.</p>
         <label htmlFor="allocation">מספר הקצאה (9 ספרות, אם מופיע)</label>
         <input id="allocation" name="allocation" inputMode="numeric" dir="ltr" pattern="[0-9]{9}" maxLength={9} defaultValue={p.allocationNumber ?? ""} />
         <SubmitButton pendingText="שומר...">שמירה</SubmitButton>

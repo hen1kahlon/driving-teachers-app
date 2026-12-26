@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
 import { mergeSchools, verifySchool } from "../actions";
 
+export const metadata = { title: "בתי ספר לנהיגה" };
+
 export default async function SchoolsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const sp = await searchParams;
   await requireAdmin();

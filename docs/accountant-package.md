@@ -6,7 +6,7 @@ Every period (the teacher's `report_period_months` setting, calendar-aligned) th
 - `<period>.xlsx`: three RTL sheets: summary (income and expenses by month, by category), income documents, expense documents.
 - `דוחות הכנסות/`: the original income reports, decrypted from storage.
 - `מסמכי הוצאות/YYYY-MM/`: the expense pages as clean, reduced images, one per document.
-- `מסמכי הוצאות - מקור/YYYY-MM/`: the files exactly as the teacher uploaded them (PDF, photo or ZIP). A file that holds several documents appears once, under the name of its first one, and may also hold documents that were not counted. The expense sheet has a column for each folder.
+- `מסמכי הוצאות - מקור/YYYY-MM/`: the files exactly as the teacher uploaded them (PDF, photo or ZIP). A file that holds several documents appears once, named by how many documents it holds, and may also hold documents that were not counted. The expense sheet has a column for each folder.
 - Not included: payment method, delivery method, student names and ID numbers.
 
 ## Alpha Drive and VAT

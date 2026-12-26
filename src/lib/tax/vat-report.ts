@@ -30,9 +30,11 @@ export type VatExpense = {
   share: VatShare | null;
   isEquipment: boolean;
   hasAllocation: boolean;
+  /** The supplier's business number and the invoice number: without both it is not a tax invoice to deduct by. */
+  hasInvoiceDetails: boolean;
 };
 
-export type AskCode = "waiting" | "duplicate" | "no_date" | "doc_type" | "vat_missing" | "vat_mismatch" | "no_rule" | "share";
+export type AskCode = "waiting" | "duplicate" | "no_date" | "doc_type" | "vat_missing" | "vat_mismatch" | "no_rule" | "invoice_details" | "share";
 export type NothingCode = "no_vat" | "not_invoice" | "other_customer" | "expired" | "no_allocation" | "teacher_none";
 
 /** claim: agorot of VAT to deduct. why: set when it is less than what the document shows, or needs explaining. */
@@ -46,6 +48,7 @@ export const ASK_HE: Record<AskCode, string> = {
   vat_missing: "חשבונית מס בלי סכום מע\"מ",
   vat_mismatch: "המע\"מ לא מתאים לסכום. צריך לבדוק ולשמור",
   no_rule: "אין לנו סכום מאומת לתאריך הזה",
+  invoice_details: "חסר מספר העוסק של הספק או מספר החשבונית. בלעדיהם אי אפשר לנכות",
   share: "צריך לענות כמה מהמע\"מ לנכות",
 };
 export const WHY_HE: Record<NothingCode | "part", string> = {
@@ -95,6 +98,7 @@ export function judgeExpense(e: VatExpense, shares: VatShares, today: string): J
   }
   const share = e.share ?? shares[e.category ?? "other"];
   if (!share) return { ask: "share" };
+  if (vat > 0 && share !== "none" && !e.hasInvoiceDetails) return { ask: "invoice_details" };
   return { claim: part(vat, share), why: share === "none" ? "teacher_none" : share === "full" ? null : "part" };
 }
 
@@ -110,6 +114,13 @@ export type VatReport = {
   expenses: { id: string; judged: Judged; isEquipment: boolean }[];
   blockers: Blocker[];
 };
+
+/** Months of the period without any counted income, and the day after which no report reaches. Not a blocker: a month without lessons is possible. */
+export function incomeGaps(months: string[], periodEnd: string, income: Pick<VatIncome, "doc_date" | "counted">[], reportEnds: (string | null)[]): { months: string[]; until: string | null } {
+  const has = new Set(income.filter((l) => l.counted).map((l) => l.doc_date.slice(0, 7)));
+  const last = reportEnds.some((d) => d === null) ? null : reportEnds.reduce<string | null>((a, d) => (a === null || d! > a ? d : a), null);
+  return { months: months.filter((m) => !has.has(m.slice(0, 7))), until: last !== null && last < periodEnd ? last : null };
+}
 
 export const toShekels = (agorot: number) => Math.sign(agorot) * Math.round(Math.abs(agorot) / 100) || 0;
 

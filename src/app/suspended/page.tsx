@@ -1,3 +1,5 @@
+export const metadata = { title: "החשבון מושהה" };
+
 export default function SuspendedPage() {
   return (
     <main>

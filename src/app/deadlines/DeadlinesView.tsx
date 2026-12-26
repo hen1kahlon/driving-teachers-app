@@ -23,7 +23,7 @@ const AMOUNTS: { key: TaxRuleKey; label: string }[] = [
 function amountText(key: TaxRuleKey, today: string): string | null {
   const r = findRule(key, today);
   if (!r) return null;
-  return r.unit === "bp" ? `${r.value / 100}%` : `₪${(r.value / 100).toLocaleString("en-US")}`;
+  return r.unit === "bp" ? `${r.value / 100}%` : `${(r.value / 100).toLocaleString("en-US")} ₪`;
 }
 
 function MarkButton({ d, action, label, className }: { d: Deadline; action: FormAction; label: string; className: string }) {

@@ -5,6 +5,8 @@ import { loadProfilePage } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./ProfileForm";
 
+export const metadata = { title: "הפרופיל שלי" };
+
 export default async function ProfilePage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

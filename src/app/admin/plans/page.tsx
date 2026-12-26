@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
 import { assignPlan, savePlan } from "../actions";
 
+export const metadata = { title: "חבילות מנוי" };
+
 type Plan = { id: string; name_he: string; price_monthly: number | null; edit_minutes: number; posts: number; sort: number; active: boolean };
 
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {

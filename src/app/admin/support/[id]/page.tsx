@@ -6,6 +6,8 @@ import { requireSupportAccess } from "@/lib/support/service";
 import { requireAdmin } from "../../guard";
 import { endSupportSession } from "../../actions";
 
+export const metadata = { title: "גישת תמיכה" };
+
 export default async function SupportHub({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireAdmin();

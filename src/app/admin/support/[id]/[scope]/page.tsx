@@ -9,6 +9,8 @@ import { audit, requireSupportAccess } from "@/lib/support/service";
 import { createServiceClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../../../guard";
 
+export const metadata = { title: "גישת תמיכה" };
+
 const PAGE_LIMIT = 100;
 const PACKAGE_STATUS_HE: Record<string, string> = { ready: "מוכנה, לא נשלחה", sent: "נשלחה", failed: "השליחה נכשלה" };
 

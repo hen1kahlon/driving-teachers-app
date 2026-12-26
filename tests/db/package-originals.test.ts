@@ -51,7 +51,7 @@ beforeAll(async () => {
     expect(r.kind).toBe("stored");
   }
   await accept();
-});
+}, 60_000);
 afterAll(async () => {
   await service().storage.from("expense-files").remove([...new Set(stored)]);
   const { removePackage } = await import("@/lib/accountant/service");

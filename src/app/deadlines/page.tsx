@@ -7,6 +7,8 @@ import { loadDeadlines } from "@/lib/tax/load";
 import { markFiled, unmarkFiled } from "./actions";
 import { DeadlinesView } from "./DeadlinesView";
 
+export const metadata = { title: "מועדי דיווח" };
+
 export default async function DeadlinesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const teacherId = await signedInTeacher();
@@ -21,7 +23,10 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
       {data ? (
         <DeadlinesView data={data} today={israelToday()} onFiled={markFiled} onUndo={unmarkFiled} />
       ) : (
-        <p className="card">לא הצלחנו לטעון את המועדים. אפשר לנסות שוב בעוד רגע, ולוודא שפרטי העסק מלאים בפרופיל.</p>
+        <div className="card">
+          <p>המועדים מחושבים לפי פרטי העסק שלך. אם הם כבר מלאים, אפשר לנסות שוב בעוד רגע.</p>
+          <Link className="btn" href="/profile">לפרטי העסק</Link>
+        </div>
       )}
       <Link className="btn link" href="/home">חזרה</Link>
     </main>

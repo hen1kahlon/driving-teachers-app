@@ -17,7 +17,8 @@ export type MonthlyReport = {
 
 const change = (now: number, before: number | null): Change => {
   if (before === null) return { now, before: null, diff: null, pct: null };
-  return { now, before, diff: now - before, pct: before === 0 ? null : Math.round(((now - before) / Math.abs(before)) * 100) };
+  // From a loss or from zero a percentage says nothing ("1752%"), so only the amount is shown.
+  return { now, before, diff: now - before, pct: before <= 0 ? null : Math.round(((now - before) / before) * 100) };
 };
 
 export function buildMonthlyReport(cur: MonthSummary, prev: MonthSummary | null): MonthlyReport {
