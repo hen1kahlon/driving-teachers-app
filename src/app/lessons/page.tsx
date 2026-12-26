@@ -32,6 +32,7 @@ export default async function LessonsPage({ searchParams }: { searchParams: Prom
           </ul>
         </section>
       ))}
+      <Link className="btn" href="/aids/board">לוח ציור</Link>
       <Link className="btn secondary" href="/home">חזרה לדף הבית</Link>
     </main>
   );

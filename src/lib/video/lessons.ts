@@ -8,6 +8,23 @@ type Goal = [title: string, scene: SceneId];
 const chapter = (stage: string, name: string, goals: Goal[]): Lesson[] =>
   goals.map(([title, scene], i) => ({ stage, chapter: name, n: i + 1, title, scene }));
 
+/** Animations that are not a goal of the card. */
+export const EXTRAS: { title: string; scene: SceneId }[] = [{ title: "כיכר", scene: "roundabout" }, { title: "חניה במקביל", scene: "parallel_parking" }];
+
+/** All the animations by subject, for the page of the teaching aids. */
+export const TOPICS: { name: string; scenes: SceneId[] }[] = [
+  { name: "צמתים, רמזורים ופניות", scenes: ["junction_approach", "traffic_light", "stop", "intersection", "turn_right", "turn_left", "u_turn"] },
+  { name: "כיכר", scenes: ["roundabout"] },
+  { name: "נתיבים, מרחק ועקיפה", scenes: ["keep_right", "lane_change", "distance", "speed", "overtaking", "being_overtaken", "give_way_road"] },
+  { name: "הולכי רגל, רכב ביטחון ומסילה", scenes: ["crosswalk", "emergency_vehicle", "railway"] },
+  { name: "עצירה וחניה", scenes: ["stop_side", "parallel_parking", "reverse_bay", "curb_marks", "leave_blocked"] },
+  { name: "נסיעה לאחור", scenes: ["reverse_straight", "reverse_stop", "reverse_turn"] },
+  { name: "דרך מהירה, הרים ולילה", scenes: ["highway", "mountain", "night"] },
+  { name: "מצבי חירום", scenes: ["sudden_danger", "skid", "shoulder", "shoulder_emergency"] },
+  { name: "הכרת הרכב", scenes: ["enter_exit", "seating", "controls", "safety_systems", "dashboard", "engine_start", "secure_car"] },
+  { name: "תפעול ושליטה", scenes: ["looking", "move_off", "slow_stop", "steer_straight", "steer_turn", "manual_gear", "creep", "target_stop", "downhill_start", "no_handbrake_start", "uphill_start"] },
+];
+
 export const STAGES_OF_CARD = { א: "תפעול", ב: "הדרך", ג: "התנועה", ד: "משימות" } as const;
 export type StageOfCard = keyof typeof STAGES_OF_CARD;
 export const stageOf = (value: unknown): StageOfCard => (typeof value === "string" && Object.hasOwn(STAGES_OF_CARD, value) ? (value as StageOfCard) : "א");
@@ -23,3 +40,6 @@ export const LESSONS: Lesson[] = [
   ...chapter("ד", "א", [["נהיגה בדרכים שאינן עירוניות במהירויות גבוהות", "highway"], ["פעולות במקרה של סכנה פתאומית", "sudden_danger"], ["ירידה מכוונת / רצונית לשול וחזרה לכביש", "shoulder"], ["ירידת חירום לשול וחזרה ממנו", "shoulder_emergency"], ["נהיגה בדרכים הרריות צרות ומפותלות", "mountain"]]),
   ...chapter("ד", "ב", [["הימנעות מהחלקה והיחלצות ממנה", "skid"], ["התייחסות לרכב ביטחון", "emergency_vehicle"], ["התנהגות במפגש מסילת ברזל", "railway"], ["נהיגה בזמן תאורה", "night"]]),
 ];
+
+/** Every animation that has a film on the site. */
+export const FILMS: { title: string; scene: SceneId }[] = [...LESSONS, ...EXTRAS];
