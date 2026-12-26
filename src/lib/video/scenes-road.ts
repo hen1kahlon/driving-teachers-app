@@ -58,12 +58,21 @@ export const ROAD_SCENES = {
     car(ctx, x, 250, drift, BLUE);
   },
 
-  // Signal, mirror, and a slow stop close to the pavement.
+  // Signal, mirror, and a slow stop close to the pavement. At the end: the same on the left side of a one-way street.
   stop_side(ctx, t) {
+    const left = t >= 5.6;
+    ctx.save();
+    if (left) {
+      ctx.translate(S, 0);
+      ctx.scale(-1, 1);
+      t = (t - 5.6) * 2.2;
+    }
     street(ctx);
+    if (left) for (const x of [150, 265]) arrow(ctx, x, 90, "up");
     const c = PULL_IN(brake(t, 4.3));
     gaze(ctx, c.x + 18, c.y, 148, 182, 170, during(t, 1.2, 2.1));
     car(ctx, c.x, c.y, t > 4.2 ? 0 : c.rot, BLUE, { blinkRight: t < 4.6 && blink(t), braking: t > 2.6 });
+    ctx.restore();
   },
 
   // Slows down, takes the lane that goes straight, looks both ways and crosses.

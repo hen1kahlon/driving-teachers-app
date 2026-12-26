@@ -13,19 +13,20 @@ export const SIGN_SECONDS = 3.5;
 /** How long each animation plays. The drawing in scenes.ts is timed to it. */
 export const SCENE_SECONDS: Record<SceneId, number> = {
   crosswalk: 5.2, intersection: 4, stop: 5.2, lane_change: 7, roundabout: 6.1, parallel_parking: 7.2, traffic_light: 6, distance: 7.6,
-  looking: 6.8, keep_right: 4.8, stop_side: 5.6, junction_approach: 5.4, turn_right: 5.6, turn_left: 5.5, u_turn: 6.2, reverse_stop: 5, reverse_turn: 5.8, reverse_bay: 6.6, leave_blocked: 5.7,
+  looking: 6.8, keep_right: 4.8, stop_side: 8.2, junction_approach: 5.4, turn_right: 5.6, turn_left: 5.5, u_turn: 6.2, reverse_stop: 5, reverse_turn: 5.8, reverse_bay: 6.6, leave_blocked: 5.7,
   enter_exit: 7, controls: 6.6, safety_systems: 6.6, dashboard: 6.6, seating: 7.8, engine_start: 6.2, move_off: 7.2, slow_stop: 6.4, secure_car: 6, steer_straight: 5.6, steer_turn: 5.2, manual_gear: 6.8, creep: 5.8, target_stop: 4.8, downhill_start: 6.8, no_handbrake_start: 5.4, uphill_start: 6.8, reverse_straight: 5.2,
   speed: 6.6, being_overtaken: 5.4, overtaking: 6.8, give_way_road: 5.9, curb_marks: 7.6, highway: 6.8, sudden_danger: 5.2, shoulder: 6.7, shoulder_emergency: 6.8, mountain: 5.8, skid: 6.2, emergency_vehicle: 6.8, railway: 6.6, night: 6.8,
 };
 export const MAX_VISUALS = 6;
 export const SPEEDS = [30, 40, 50, 60, 70, 80, 90, 100, 110];
 
-/** Hebrew word without punctuation and without a one-letter prefix (ה, ב, ל, ו, ש, מ, כ). */
+/** Hebrew word without punctuation. */
 const norm = (w: string) => w.replace(/[^\p{L}\p{N}]/gu, "");
-// "לעצור" is the verb "to stop", not the stop sign, so it stays whole.
-const strip = (w: string) => (/^[הבלושמכ]/.test(w) && w.length > 3 && w !== "לעצור" ? w.slice(1) : w);
-// A word matches a keyword as it is, or without its one-letter prefix (ב+צומת, ה+מעבר).
-const is = (tok: string, kw: string) => tok === kw || strip(tok) === kw;
+/** What Hebrew adds to the start of a word: "and", then "when / that / from", then "the / in / to / as" (ב+צומת, כש+פונים, ו+כש+ה+רמזור). */
+const PREFIX = /^ו?(לכש|מש|כש|ש)?[הבלמכ]?$/;
+// "לעצור" is the verb "to stop", not the stop sign, so nothing is taken off it, also in "ולעצור".
+const is = (tok: string, kw: string) =>
+  tok === kw || (kw.length > 2 && tok.endsWith(kw) && PREFIX.test(tok.slice(0, -kw.length)) && !(kw === "עצור" && tok.endsWith("לעצור")));
 
 type Rule = { phrase: string[]; visual: (words: string[]) => Omit<Visual, "start" | "end"> | null; seconds: number };
 
@@ -86,7 +87,7 @@ const RULES: Rule[] = [
   ...scene("distance", ...["שומרים", "שומר", "שומרת", "לשמור", "שמירת", "שמרו"].flatMap((w) => [[w, "מרחק"], [w, "על", "מרחק"]]), ["מרחק", "בטוח"], ["שמירת", "רווח"]),
   ...scene("looking", ["הרגלי", "הסתכלות"], ["מסתכלים", "רחוק"], ["להסתכל", "רחוק"]),
   ...scene("stop_side", ...["עצירה", "עוצרים", "לעצור"].flatMap((w) => [[w, "בצד"], [w, "בימין"]]), ["עצירה", "וחניה", "בימין"], ["עצירה", "וחנייה", "בימין"], ["חניה", "בימין"], ["חנייה", "בימין"]),
-  ...scene("keep_right", ["ימין", "הכביש"], ["שומרים", "על", "ימין"], ["לשמור", "על", "ימין"]),
+  ...scene("keep_right", ["ימין", "הכביש"], ["נוסעים", "בימין"], ["נוסעים", "בצד", "ימין"], ["לנסוע", "בימין"], ["שומרים", "על", "ימין"], ["לשמור", "על", "ימין"]),
   ...scene("junction_approach", ...["מתקרבים", "התקרבות", "להתקרב"].flatMap((w) => [[w, "לצומת"], [w, "לצמתים"]])),
   ...scene("turn_right", ...TURN.map((w) => [w, "ימינה"])),
   ...scene("turn_left", ...TURN.map((w) => [w, "שמאלה"])),
