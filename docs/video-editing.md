@@ -42,7 +42,8 @@ While rendering, the worker adds illustrations from what is said (`src/lib/video
 - A word counts also with what Hebrew adds before it ("כשפונים", "וכשהרמזור"). Checked with 50 sentences in a computer voice through the real transcription: 49 chose the right animation, and the last one names two subjects and shows the first.
 - The facts in the animations were compared with the Traffic Regulations, the official sign board and the exam key of the driving teachers' course (kerb colours, stopping on the left of a one-way street, giving way, railway, emergency vehicle, hands on the wheel). No official text was found for a skid, the emergency return from the shoulder and hazard lights after an emergency stop: a driving teacher decides.
 - One illustration at a time, above the subtitles and below the face (it ends at 1340 of 1920, `ffmpeg.ts`), at most 6 per video, the same one not repeated within 6 s.
-- **Student card:** `src/lib/video/lessons.ts` lists its 49 goals. `npm run lessons -- <folder> [stage]` makes a picture with numbered stages for every goal, and one video of all of them. The pictures are not shown in the app yet.
+- **Student card:** `src/lib/video/lessons.ts` lists its 49 goals. `npm run lessons -- <folder> [stage]` makes a picture with numbered stages for every goal, and one video of all of them. The pictures are not shown in the app.
+- **Lessons screen (`/lessons`, for the teacher only):** the 49 goals by stage, and a page for each goal with its animation, its steps in words, and the next and previous goal. No student names, no progress and no sharing. The films are in `public/lesson-films/<scene>.mp4` and open only after sign-in. **After a change in an animation run `npm run lessons:site`**, otherwise the screen shows the old one.
 - Adding a sign or scene: a rule in `visuals.ts` + a drawing in `signs.ts` / `scenes.ts`.
 
 ### Official signs (from the Ministry of Transport sign board, Sept 2022)

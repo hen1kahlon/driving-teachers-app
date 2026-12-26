@@ -9,6 +9,8 @@ const chapter = (stage: string, name: string, goals: Goal[]): Lesson[] =>
   goals.map(([title, scene], i) => ({ stage, chapter: name, n: i + 1, title, scene }));
 
 export const STAGES_OF_CARD = { א: "תפעול", ב: "הדרך", ג: "התנועה", ד: "משימות" } as const;
+export type StageOfCard = keyof typeof STAGES_OF_CARD;
+export const stageOf = (value: unknown): StageOfCard => (typeof value === "string" && Object.hasOwn(STAGES_OF_CARD, value) ? (value as StageOfCard) : "א");
 
 export const LESSONS: Lesson[] = [
   ...chapter("א", "א", [["כניסה ויציאה מהרכב", "enter_exit"], ["מערכות התפעול", "controls"], ["מערכות הבטיחות", "safety_systems"], ["מערכות הבקרה והמידע", "dashboard"], ["ישיבה נכונה ופעולות הכנה לנסיעה", "seating"], ["התנעת מנוע", "engine_start"], ["תחילת נסיעה והאצה ברכב אוטומט", "move_off"], ["האטה ועצירה ברכב אוטומט", "slow_stop"], ["אבטחת הרכב והדממת המנוע", "secure_car"]]),
