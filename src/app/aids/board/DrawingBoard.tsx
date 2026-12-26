@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  add, change, COLORS, draw, EMPTY, H, headOf, inside, isSign, MAX_POINTS, nameOf, pathOf, PLACES, read, remove, resized, SIGNS, statesOf, THINGS, turned, W,
+  add, change, COLORS, draw, EMPTY, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, placeAt, PLACES, reach, read, remove, resized, routesOf, SIGNS, snapped, THINGS, timeOf, turned, W,
   type Board, type Color, type Item, type Place, type Stroke, type Thing,
 } from "@/lib/board/board";
-import { Ground, Picture, reach } from "./Drawings";
+import { Defs, Ground, Picture } from "./Drawings";
 
 const KEPT = "drawing-board";
-const TABS = { place: "כביש", thing: "רכבים", sign: "תמרורים", pen: "ציור" } as const;
+const TABS = { place: "כביש", thing: "רכבים", sign: "תמרורים", more: "תוספות", pen: "ציור" } as const;
 type Tab = keyof typeof TABS;
 type Tool = "pen" | "arrow" | "eraser";
 const TOOLS: Record<Tool, string> = { arrow: "חץ", pen: "קו חופשי", eraser: "מחק" };
@@ -26,6 +26,8 @@ export function DrawingBoard() {
   const [chosen, setChosen] = useState<number | null>(null);
   const [line, setLine] = useState<[number, number][] | null>(null);
   const [full, setFull] = useState(false);
+  const [drive, setDrive] = useState<Map<number, { x: number; y: number; angle: number }> | null>(null);
+  const frame = useRef(0);
   const svg = useRef<SVGSVGElement>(null);
   const grab = useRef<(Grab & { pointer: number; before: Board; moved: boolean }) | null>(null);
 
@@ -38,6 +40,25 @@ export function DrawingBoard() {
     if (!loaded) return;
     try { localStorage.setItem(KEPT, JSON.stringify(board)); } catch { /* no room: the board still works */ }
   }, [board, loaded]);
+
+  // The example: every vehicle with an arrow goes along it, waits a moment at the end and comes back.
+  const routes = useMemo(() => routesOf(board), [board]);
+  const stop = () => { cancelAnimationFrame(frame.current); setDrive(null); };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  function play() {
+    const now = chosen !== null && routes.some((r) => r.id === chosen) ? routes.filter((r) => r.id === chosen) : routes;
+    const items = new Map(board.items.map((i) => [i.id, i]));
+    const end = Math.max(...now.map(timeOf)) + 1300;
+    let began = 0;
+    const step = (time: number) => {
+      began ||= time;
+      if (time - began > end) return setDrive(null);
+      setDrive(new Map(now.map((r) => [r.id, placeAt(r, items.get(r.id)!, (time - began) / timeOf(r))])));
+      frame.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(step);
+  }
 
   const keep = (before: Board) => setPast((p) => [...p.slice(-49), before]);
   const apply = (next: Board) => {
@@ -67,6 +88,7 @@ export function DrawingBoard() {
 
   function down(e: React.PointerEvent<SVGSVGElement>) {
     if (grab.current || (e.pointerType === "mouse" && e.button !== 0)) return; // one finger at a time
+    if (drive) return stop();
     const [x, y] = at(e);
     const hit = (e.target as Element).closest("[data-item],[data-turn]");
     const start = (g: Grab) => {
@@ -111,14 +133,15 @@ export function DrawingBoard() {
       const to = inside(x + g.dx, y + g.dy), was = g.before.items.find((i) => i.id === g.id)!;
       if (!g.moved && Math.hypot(to.x - was.x, to.y - was.y) < 4) return; // a touch that only chooses
       g.moved = true;
-      setBoard((b) => change(b, g.id, to));
+      setBoard((b) => change(b, g.id, snapped(b, was, to)));
       return;
     }
     g.moved = true;
     setBoard((b) => {
       const i = b.items.find((o) => o.id === g.id);
       if (!i) return b;
-      const angle = turned((Math.atan2(y - i.y, x - i.x) * 180) / Math.PI, 90);
+      // The handle of a sign is on the side of the drivers it is for: they come from there.
+      const angle = turned((Math.atan2(y - i.y, x - i.x) * 180) / Math.PI, kindOf(i.what) === "stands" ? 270 : 90);
       const straight = Math.round(angle / 90) * 90; // easy to stand straight
       return change(b, g.id, { angle: turned(Math.abs(angle - straight) < 7 ? straight : angle, 0) });
     });
@@ -134,7 +157,8 @@ export function DrawingBoard() {
     } else if (g.moved) keep(g.before);
   }
 
-  const item = board.items.find((i) => i.id === chosen);
+  const item = drive ? undefined : board.items.find((i) => i.id === chosen);
+  const looks = item ? looksOf(item.what) : [];
   const edit = (to: Parameters<typeof change>[2]) => item && apply(change(board, item.id, to));
   const drop = () => { if (item) { apply(remove(board, item.id)); setChosen(null); } };
 
@@ -154,19 +178,31 @@ export function DrawingBoard() {
     </g>
   );
 
+  const shelf = (kinds: string[]) => (Object.keys(THINGS) as Thing[]).filter((t) => kinds.includes(THINGS[t].kind)).map((t) => (
+    <button key={t} type="button" onClick={() => put(t)}>
+      <svg viewBox="-85 -85 170 170" aria-hidden="true"><g transform={`scale(${74 / Math.max(reach(t), 32)})`}><Picture what={t} state={0} /></g></svg>{THINGS[t].name}
+    </button>
+  ));
+
   return (
     <div className={full ? "board full" : "board"}>
+      <Defs />
+      <div className="board-view">
+      {/* The road is a picture of its own below, so it is not painted again while the cars move. */}
+      <svg className="board-ground" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><Ground place={board.place} /></svg>
       <svg ref={svg} className="board-stage" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="לוח ציור" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <Ground place={board.place} />
-        {board.items.map((i) => (
-          <g key={i.id} data-item={i.id} className="board-item" tabIndex={0} role="button" aria-label={nameOf(i.what)} aria-pressed={i.id === chosen} onKeyDown={(e) => key(e, i)}
-            transform={`translate(${i.x} ${i.y}) rotate(${i.angle}) scale(${i.size})`} style={{ pointerEvents: drawing ? "none" : "auto" }}>
-            <circle r={42} fill="transparent" />
-            <Picture what={i.what} state={i.state} />
-          </g>
-        ))}
+        {layered(board.items).map((i) => {
+          const p = drive?.get(i.id) ?? i, stands = kindOf(i.what) === "stands";
+          return (
+            <g key={i.id} data-item={i.id} className="board-item" tabIndex={0} role="button" aria-label={nameOf(i.what)} aria-pressed={i.id === chosen} onKeyDown={(e) => key(e, i)}
+              transform={`translate(${p.x} ${p.y}) rotate(${stands ? 0 : p.angle}) scale(${i.size})`} style={{ pointerEvents: drawing ? "none" : "auto" }}>
+              <circle r={isKerb(i.what) ? 26 : 42} fill="transparent" />
+              <Picture what={i.what} state={i.state} angle={stands ? i.angle : 0} />
+            </g>
+          );
+        })}
         {item && !drawing && (
-          <g transform={`translate(${item.x} ${item.y}) rotate(${item.angle})`}>
+          <g transform={`translate(${item.x} ${item.y}) rotate(${item.angle + (kindOf(item.what) === "stands" ? 180 : 0)})`}>
             <circle r={(reach(item.what) + 10) * item.size} fill="none" stroke="#1a5fd0" strokeWidth={4} strokeDasharray="10 8" pointerEvents="none" />
             <g data-turn={item.id} transform={`translate(0 ${-(reach(item.what) + 10) * item.size})`} style={{ cursor: "grab" }}>
               <circle r={34} fill="transparent" />
@@ -175,17 +211,25 @@ export function DrawingBoard() {
             </g>
           </g>
         )}
-        {board.strokes.map(stroke)}
+        <g opacity={drive ? 0.35 : 1}>{board.strokes.map(stroke)}</g>
         {line && stroke({ color, arrow: tool === "arrow", points: line })}
       </svg>
+      </div>
 
       <div className="board-tools">
+        {drive ? <button type="button" className="btn board-play" onClick={stop}>עצירה</button>
+          : routes.length > 0 && <button type="button" className="btn board-play" onClick={play}>▶ דוגמה: {routes.some((r) => r.id === chosen) || routes.length === 1 ? "נסיעה לפי החץ" : "כולם נוסעים לפי החצים"}</button>}
+        {item && !drawing && looks.length > 1 && (
+          <div className="board-row board-looks" role="group" aria-label="מצב">
+            {looks.map((name, n) => <button key={name} type="button" aria-pressed={item.state === n} onClick={() => item.state !== n && edit({ state: n })}>{name}</button>)}
+          </div>
+        )}
         {item && !drawing ? (
           <div className="board-row" role="group" aria-label={nameOf(item.what)}>
             <button type="button" onClick={() => edit({ angle: turned(item.angle, 45) })}>סיבוב</button>
             <button type="button" aria-label="הגדלה" onClick={() => edit({ size: resized(item.size, 0.2) })}>גדול +</button>
             <button type="button" aria-label="הקטנה" onClick={() => edit({ size: resized(item.size, -0.2) })}>קטן −</button>
-            {statesOf(item.what) > 1 && <button type="button" onClick={() => edit({ state: (item.state + 1) % statesOf(item.what) })}>{item.what === "light" ? "החלפת אור" : "איתות / בלימה"}</button>}
+
             <button type="button" className="danger" onClick={drop}>הסרה</button>
           </div>
         ) : (
@@ -202,6 +246,7 @@ export function DrawingBoard() {
 
         {tab === "pen" ? (
           <>
+            {!routes.length && <p className="muted board-hint">חץ שמתחיל ברכב מזיז אותו: מציירים, ולוחצים על "דוגמה".</p>}
             <div className="board-row">
               {(Object.keys(TOOLS) as Tool[]).map((t) => <button key={t} type="button" aria-pressed={t === tool} onClick={() => setTool(t)}>{TOOLS[t]}</button>)}
             </div>
@@ -216,11 +261,8 @@ export function DrawingBoard() {
                 <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><Ground place={p} /></svg>{PLACES[p]}
               </button>
             ))}
-            {tab === "thing" && (Object.keys(THINGS) as Thing[]).map((t) => (
-              <button key={t} type="button" onClick={() => put(t)}>
-                <svg viewBox="-85 -85 170 170" aria-hidden="true"><g transform={`scale(${72 / Math.max(reach(t), 32)})`}><Picture what={t} state={0} /></g></svg>{THINGS[t].name}
-              </button>
-            ))}
+            {tab === "thing" && shelf(["drives"])}
+            {tab === "more" && shelf(["stands", "flat"])}
             {tab === "sign" && Object.entries(SIGNS).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([n, name]) => (
               <button key={n} type="button" onClick={() => isSign(`sign_${n}`) && put(`sign_${n}`)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
