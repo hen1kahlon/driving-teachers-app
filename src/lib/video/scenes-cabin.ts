@@ -52,10 +52,10 @@ function steeringWheel(ctx: SKRSContext2D, x: number, y: number, r: number, angl
   disc(ctx, 0, 0, r * 0.28, "#94a3b8");
   disc(ctx, 0, -r, r * 0.09, "#ef4444"); // shows how far the wheel is turned
   ctx.restore();
-  for (const side of [-1, 1]) { // hands at nine and three
+  for (const side of [-1, 1]) { // hands at ten and two, as in the official course for driving teachers
     ctx.fillStyle = "#e0ac7e";
     ctx.beginPath();
-    ctx.ellipse(side * r, 0, r * 0.15, r * 0.22, 0, 0, Math.PI * 2);
+    ctx.ellipse(side * r * 0.87, -r * 0.5, r * 0.15, r * 0.22, side * -0.5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -305,7 +305,7 @@ export const CABIN_STAGES: Record<keyof typeof CABIN_SCENES, [number, string][]>
   slow_stop: [[0, "עוזבים את הגז"], [1.6, "בולמים בעדינות"], [3.6, "מרפים מעט לפני העצירה"], [5, "עצרנו, הרגל על הבלם"]],
   secure_car: [[0, "עצירה מלאה, רגל על הבלם"], [1.5, "מושכים בלם יד"], [2.9, "בורר ל-P"], [4.3, "מדוממים מנוע ונועלים"]],
   steer_straight: [[0, "מבט קרוב: הרכב מתנדנד"], [2.2, "מרימים את המבט רחוק"], [3.8, "תיקונים קטנים בהגה"]],
-  steer_turn: [[0, "ידיים בשני צידי ההגה"], [1.6, "מסובבים לקראת הפנייה"], [3.4, "מחזירים את ההגה בשליטה"]],
+  steer_turn: [[0, "ידיים ב-10 וב-2, כמו בשעון"], [1.6, "מסובבים לקראת הפנייה"], [3.4, "מחזירים את ההגה בשליטה"]],
   manual_gear: [[0, "ירידה ארוכה: עוברים ל-M"], [1.9, "מורידים הילוך"], [3.9, "המנוע עוזר להאט"], [5.4, "בסוף חוזרים ל-D"]],
   creep: [[0, "עוזבים בלם: הרכב זז לבד"], [1.9, "הרגל נשארת מעל הבלם"], [3.4, "לחיצות קטנות שומרות על איטיות"]],
   target_stop: [[0, "בוחרים נקודת עצירה"], [1.5, "מאטים בהדרגה"], [3.4, "עוצרים בדיוק בקו"]],

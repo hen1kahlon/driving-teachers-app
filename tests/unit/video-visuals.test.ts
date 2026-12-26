@@ -56,6 +56,14 @@ describe("more situations", () => {
     for (const x of ["הרמזור מתחלף", "עוצרים באור אדום"]) expect(idOf(x)).toBe("traffic_light");
     for (const x of ["שומרים מרחק", "חשוב לשמור על מרחק", "שמירת מרחק"]) expect(idOf(x)).toBe("distance");
   });
+  it("understands words that start with when, and, that", () => {
+    const said: [string, SceneId][] = [
+      ["כשפונים שמאלה נותנים זכות", "turn_left"], ["כשעוקפים אותנו לא מאיצים", "being_overtaken"], ["כשנוסעים לאחור", "reverse_straight"],
+      ["וכשנוסעים בירידה", "downhill_start"], ["כשמתקרבים לצומת", "junction_approach"], ["כשהרמזור אדום", "traffic_light"], ["תמיד נוסעים בצד ימין", "keep_right"],
+    ];
+    for (const [text, id] of said) expect(idOf(text), text).toBe(id);
+    for (const x of ["צריך להאט ולעצור", "כשהיינו שם"]) expect(idOf(x), x).toBeUndefined();
+  });
   it("the name of every goal of the card shows its own animation", () => {
     expect(LESSONS).toHaveLength(49);
     expect(new Set(LESSONS.map((l) => l.scene)).size).toBe(49);

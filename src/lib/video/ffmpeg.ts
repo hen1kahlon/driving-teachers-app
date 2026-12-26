@@ -3,6 +3,9 @@ import { END_CARD_SECONDS, type Segment } from "./words";
 /** An illustration placed over the video for a few seconds. `file` is a PNG (sign) or an MP4 (animation). */
 export type Overlay = { file: string; start: number; end: number; kind: "image" | "clip" };
 
+/** The illustration ends here, just above the subtitles: over the chest and not over the face of a teacher who films a selfie. */
+const OVERLAY_BOTTOM = 1340;
+
 /** A file path inside a filter: ffmpeg reads \ ' and : there as its own signs (a Windows path has two of them). Escaped for the option, then for the filter chain. */
 export const filterPath = (p: string) => p.replace(/\\/g, "/").replace(/[':]/g, "\\$&").replace(/[\\'[\],;]/g, "\\$&");
 
@@ -27,9 +30,9 @@ export function renderArgs(input: string, assPath: string, segs: Segment[], outp
       chain.push(`[${idx}:v]scale=380:-1,format=rgba[o${i}]`);
     } else {
       extra.push("-i", o.file);
-      chain.push(`[${idx}:v]setpts=PTS-STARTPTS+${s}/TB,format=rgba[o${i}]`);
+      chain.push(`[${idx}:v]setpts=PTS-STARTPTS+${s}/TB,scale=480:-1,format=rgba[o${i}]`);
     }
-    chain.push(`[${last}][o${i}]overlay=x=(W-w)/2:y=170:enable='between(t,${s},${e})':eof_action=pass[ov${i}]`);
+    chain.push(`[${last}][o${i}]overlay=x=(W-w)/2:y=${OVERLAY_BOTTOM}-h:enable='between(t,${s},${e})':eof_action=pass[ov${i}]`);
     last = `ov${i}`;
   });
   chain.push(`[${last}]ass=${filterPath(assPath)}:fontsdir=${filterPath(fontsDir)}[outv]`, `[ca]apad=pad_dur=${END_CARD_SECONDS}[outa]`);
