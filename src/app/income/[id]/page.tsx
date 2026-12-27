@@ -95,9 +95,9 @@ export default async function ReportPage({
             </div>
           )}
           <div className="row"><span>שורות</span><strong>{r.line_count}</strong></div>
-          <div className="row"><span>סה&quot;כ בדוח</span><strong>{fmtMoney(r.total_amount)} ₪</strong></div>
-          {r.total_vat !== null && <div className="row"><span>מתוכו מע&quot;מ</span><strong>{fmtMoney(r.total_vat)} ₪</strong></div>}
-          <div className="row"><span>נספר בחבילה לרואה החשבון</span><strong>{fmtMoney(countedTotal)} ₪</strong></div>
+          <div className="row"><span>סה&quot;כ בדוח</span><strong className="amount">{fmtMoney(r.total_amount)} ₪</strong></div>
+          {r.total_vat !== null && <div className="row"><span>מתוכו מע&quot;מ</span><strong className="amount">{fmtMoney(r.total_vat)} ₪</strong></div>}
+          <div className="row"><span>נספר בחבילה לרואה החשבון</span><strong className="amount">{fmtMoney(countedTotal)} ₪</strong></div>
           {r.period_start && <Link className="btn link" href={`/accountant?start=${r.period_start.slice(0, 7)}-01`}>לחבילה של התקופה הזו</Link>}
         </div>
       )}

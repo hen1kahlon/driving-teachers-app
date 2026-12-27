@@ -26,14 +26,15 @@ const encField = (key: Key, teacherId: string, pageId: string, field: string, va
 export const decField = (key: Key, teacherId: string, pageId: string, field: string, value: string | null) =>
   value ? decryptWithKey(key, value, { teacherId, field: `expense_${field}:${pageId}` }) : null;
 
-async function countWaiting(teacherId: string): Promise<number> {
+/** Null when the database did not answer: "none are waiting" may be said only after it was really read. */
+async function countWaiting(teacherId: string): Promise<number | null> {
   const supabase = await createClient();
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("expense_pages")
     .select("id", { count: "exact", head: true })
     .eq("teacher_id", teacherId)
     .in("status", ["pending", "processing"]);
-  return count ?? 0;
+  return error ? null : (count ?? 0);
 }
 
 /**
@@ -50,14 +51,19 @@ export async function processPendingPages(
   const setup = getOcrSetup(opts.realTeachersOpen);
   if (!setup.provider) {
     result.notConfigured = true;
-    result.remaining = await countWaiting(teacherId);
-    return result;
+    return withRemaining(teacherId, result);
   }
   const supabase = await createClient();
   const svc = createServiceClient();
   const key = await getOrCreateDataKey(teacherId);
 
-  const { data: profile } = await supabase.from("teacher_profiles").select("national_id_enc").eq("user_id", teacherId).maybeSingle();
+  const { data: profile, error: profileErr } = await supabase.from("teacher_profiles").select("national_id_enc").eq("user_id", teacherId).maybeSingle();
+  if (profileErr) {
+    // Without it, a document that names another customer would not be noticed.
+    logEvent({ event: "expense.ocr", status: "db_failed", code: profileErr.code });
+    result.failed = true;
+    return withRemaining(teacherId, result);
+  }
   const teacherNationalId = profile?.national_id_enc
     ? decryptWithKey(key, profile.national_id_enc, { teacherId, field: "national_id" })
     : undefined;
@@ -65,7 +71,7 @@ export async function processPendingPages(
   while (result.processed < (opts.maxPages ?? 3) && Date.now() - started < (opts.budgetMs ?? 20_000)) {
     // Claim the next waiting page (or one stuck in "processing" for too long).
     const staleBefore = new Date(Date.now() - STALE_MS).toISOString();
-    const { data: next } = await supabase
+    const { data: next, error: nextErr } = await supabase
       .from("expense_pages")
       .select("id, status, processing_started_at, image_path, created_at, upload_id")
       .eq("teacher_id", teacherId)
@@ -74,6 +80,11 @@ export async function processPendingPages(
       .order("page_index", { ascending: true })
       .limit(1)
       .maybeSingle();
+    if (nextErr) {
+      logEvent({ event: "expense.ocr", status: "db_failed", code: nextErr.code });
+      result.failed = true;
+      break;
+    }
     if (!next) break;
     let claim = supabase
       .from("expense_pages")
@@ -119,12 +130,19 @@ export async function processPendingPages(
       break;
     }
 
-    const { data: upload } = await supabase.from("expense_uploads").select("created_at, target_month").eq("id", next.upload_id).single();
+    const { data: upload, error: uploadErr } = await supabase.from("expense_uploads").select("created_at, target_month").eq("id", next.upload_id).single();
+    if (uploadErr) {
+      // The month the teacher chose is written there. Without it the page could land in another month.
+      await giveBack();
+      logEvent({ event: "expense.ocr", status: "db_failed", code: uploadErr.code });
+      result.failed = true;
+      break;
+    }
     const verdict = evaluatePage(read, {
-      uploadedAt: new Date(upload?.created_at ?? next.created_at),
+      uploadedAt: new Date(upload.created_at),
       now: new Date(),
       teacherNationalId,
-      fallbackMonth: upload?.target_month ?? null,
+      fallbackMonth: upload.target_month,
     });
 
     let status: string = verdict.status;
@@ -191,8 +209,12 @@ export async function processPendingPages(
     result.processed += 1;
   }
 
-  result.remaining = await countWaiting(teacherId);
-  return result;
+  return withRemaining(teacherId, result);
+}
+
+async function withRemaining(teacherId: string, result: ProcessResult): Promise<ProcessResult> {
+  const waiting = await countWaiting(teacherId);
+  return { ...result, remaining: waiting ?? 0, failed: result.failed || waiting === null };
 }
 
 /** Looks for an earlier expense with the same date and amount, then compares vendor, time and numbers. */

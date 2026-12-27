@@ -20,7 +20,7 @@ import { saveShares } from "./actions";
 export const metadata = { title: "דוח המע\"מ שלי" };
 
 const VAT_SITE = "https://www.gov.il/he/service/reporting-or-payment-of-vat-reports";
-const ils = (n: number) => `${n.toLocaleString("he-IL")} ₪`;
+const ils = (n: number) => `${n.toLocaleString("he-IL")}\u00a0₪`;
 
 function BlockerLine({ b }: { b: Blocker }) {
   switch (b.code) {

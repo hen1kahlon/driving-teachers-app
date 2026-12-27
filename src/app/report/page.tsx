@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "איך העסק שלי" };
 
-const ag = (n: number) => `${fmtMoney(n / 100)} ₪`;
+const ag = (n: number) => `${fmtMoney(n / 100)}\u00a0₪`;
 
 function Delta({ c, goodWhenUp }: { c: Change; goodWhenUp: boolean }) {
   if (c.diff === null) return <span className="muted">אין חודש קודם להשוואה</span>;
