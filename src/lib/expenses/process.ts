@@ -131,15 +131,23 @@ export async function processPendingPages(
     let duplicateOf: string | null = null;
     const flags = [...verdict.flags];
     if (verdict.status === "accepted" && read) {
-      duplicateOf = await findPossibleDuplicate(teacherId, key, next.id, {
-        date: verdict.docDate,
-        time: verdict.docTime,
-        totalAgorot: verdict.totalAgorot,
-        vendorName: read.vendor_name,
-        vendorBusinessId: read.vendor_business_id,
-        invoiceNumber: read.invoice_number,
-        transactionNumber: read.transaction_number,
-      });
+      try {
+        duplicateOf = await findPossibleDuplicate(teacherId, key, next.id, {
+          date: verdict.docDate,
+          time: verdict.docTime,
+          totalAgorot: verdict.totalAgorot,
+          vendorName: read.vendor_name,
+          vendorBusinessId: read.vendor_business_id,
+          invoiceNumber: read.invoice_number,
+          transactionNumber: read.transaction_number,
+        });
+      } catch {
+        // Without the answer a receipt could be counted twice, so it is read again later.
+        await giveBack();
+        logEvent({ event: "expense.ocr", status: "db_failed" });
+        result.failed = true;
+        break;
+      }
       if (duplicateOf) {
         status = "possible_duplicate";
         flags.push("possible_duplicate");
@@ -191,7 +199,7 @@ export async function processPendingPages(
 async function findPossibleDuplicate(teacherId: string, key: Key, pageId: string, page: DupFields): Promise<string | null> {
   if (!page.date || page.totalAgorot === null) return null;
   const supabase = await createClient();
-  const { data: candidates } = await supabase
+  const { data: candidates, error } = await supabase
     .from("expense_pages")
     .select("id, doc_date, doc_time, total_amount, vendor_name_enc, vendor_business_id_enc, invoice_number_enc, transaction_number_enc")
     .eq("teacher_id", teacherId)
@@ -200,7 +208,8 @@ async function findPossibleDuplicate(teacherId: string, key: Key, pageId: string
     .in("status", ["accepted", "possible_duplicate"])
     .neq("id", pageId)
     .order("created_at", { ascending: true });
-  for (const c of candidates ?? []) {
+  if (error) throw new Error("db_failed");
+  for (const c of candidates) {
     const other: DupFields = {
       date: c.doc_date,
       time: c.doc_time,

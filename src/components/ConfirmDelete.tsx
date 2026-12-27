@@ -9,7 +9,7 @@ export function ConfirmDelete({ label, warning, children }: { label: string; war
       <div className="confirm-body" role="group" aria-label={label}>
         <p className="warn">{warning}</p>
         {children}
-        <p className="muted">התחרטת? לחיצה נוספת על &quot;{label}&quot; סוגרת בלי למחוק.</p>
+        <p className="muted">התחרטת? לחיצה נוספת על &quot;{label}&quot; סוגרת, ושום דבר לא משתנה.</p>
       </div>
     </details>
   );

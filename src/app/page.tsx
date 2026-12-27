@@ -19,6 +19,7 @@ export default async function Landing() {
       <Link className="btn" href="/login?mode=signup">הרשמה</Link>
       <Link className="btn secondary" href="/login">כבר רשום? כניסה</Link>
       <Link className="btn link" href="/privacy">איך שומרים על המידע שלך</Link>
+      <Link className="btn link" href="/terms">תנאי שימוש</Link>
     </main>
   );
 }

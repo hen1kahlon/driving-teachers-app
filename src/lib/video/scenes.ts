@@ -4,7 +4,7 @@ import type { SKRSContext2D } from "@napi-rs/canvas";
 import { blink, BLUE, brake, car, caption, clamp, crossroads, dashes, during, ease, gaze, GRASS, GREY, lerp, LINE, person, RED, ROAD, route, S, type SceneSign, type SceneSigns, step } from "./scene-kit";
 import { CABIN_SCENES, CABIN_STAGES } from "./scenes-cabin";
 import { ROAD_SCENES } from "./scenes-road";
-import { TRAFFIC_SCENES, TRAFFIC_STAGES } from "./scenes-traffic";
+import { TRAFFIC_SCENES, TRAFFIC_STAGES, travel } from "./scenes-traffic";
 import type { SceneId } from "./visuals";
 
 /** The drawing is planned on 480x480 and enlarged to this size in the video. */
@@ -28,14 +28,18 @@ function parkingPlace(p: number) {
   return { x: x - 20 * Math.sin(f), y: back - 20 * Math.cos(f), rot: -f };
 }
 
-/** The sign that each scene needs. */
-export const SCENE_SIGN: Partial<Record<SceneId, SceneSign>> = { stop: "stop", roundabout: "yield", speed: "speed_50" };
+/** The signs that each scene needs. */
+export const SCENE_SIGN: Partial<Record<SceneId, SceneSign[]>> = { stop: ["stop"], priority_signs: ["yield", "stop"], roundabout: ["yield"], speed: ["speed_50"] };
+
+/** In "priority_signs" the give way sign is first, and from here on it is the same as "stop". */
+const STOP_FROM = 4.6;
 
 /** What is written at the bottom of each animation, and from which second. */
 export const SCENE_STAGES: Record<SceneId, [number, string][]> = {
   ...CABIN_STAGES,
   ...TRAFFIC_STAGES,
   stop: [[0, "מאטים לפני הקו"], [1.5, "עצירה מלאה"], [3.9, "פנוי? ממשיכים"]],
+  priority_signs: [[0, "תן זכות קדימה: מאטים"], [1.5, "יש רכב? נותנים לו לעבור"], [3.1, "פנוי? ממשיכים בלי לעצור"], [STOP_FROM, "עצור: עוצרים תמיד"], [STOP_FROM + 3.9, "פנוי? ממשיכים"]],
   lane_change: [[0, "לפני שמחליפים נתיב"], [1.1, "מסתכלים במראה"], [2.4, "מאותתים"], [3.4, "בודקים שטח מת"], [5.4, "פנוי? עוברים"]],
   crosswalk: [[0, "מאטים מראש"], [1.6, "נותנים זכות קדימה"], [4.0, "המעבר פנוי, ממשיכים"]],
   roundabout: [[0, "מאטים לפני הכיכר"], [1.3, "נותנים זכות למי שבכיכר"], [2.9, "פנוי? נכנסים לכיכר"], [4.2, "מאותתים ימינה ויוצאים"]],
@@ -71,6 +75,25 @@ const DRAW: Record<SceneId, (ctx: SKRSContext2D, t: number, signs: SceneSigns) =
     ctx.fillStyle = "#6b7280"; // the post of the sign
     ctx.fillRect(371, 290, 6, 50);
     if (signs.stop) ctx.drawImage(signs.stop, 322, 206, 104, 104);
+  },
+
+  // The two signs one after the other. Give way: the car rolls slowly, lets the other one pass and goes on without
+  // standing still. Stop: it stands still also when nobody comes.
+  priority_signs(ctx, t, signs) {
+    if (t >= STOP_FROM) return DRAW.stop(ctx, t - STOP_FROM, signs);
+    crossroads(ctx, 60);
+    ctx.fillStyle = ROAD; // here a broken line and not a full one
+    ctx.fillRect(243, 204, 64, 12);
+    ctx.fillStyle = LINE;
+    for (let i = 0; i < 5; i++) ctx.fillRect(246 + i * 13, 206, 8, 8);
+    car(ctx, lerp(560, -80, (t - 0.8) / 2.1), 95, -Math.PI / 2, GREY);
+    const y = 520 - travel(t, (at) => 210 - 176 * step(at, 0.3, 1.4) + 330 * step(at, 3, 4));
+    gaze(ctx, 275, y - 20, -80, -30, 190, during(t, 0.9, 1.4));
+    gaze(ctx, 275, y - 20, 30, 80, 190, during(t, 1.6, 2.8));
+    car(ctx, 275, y, 0, BLUE, { braking: t > 0.3 && t < 3 });
+    ctx.fillStyle = "#6b7280";
+    ctx.fillRect(371, 290, 6, 50);
+    if (signs.yield) ctx.drawImage(signs.yield, 322, 206, 104, 104);
   },
 
   // Mirror, signal, blind spot, and only then the car changes lanes. A grey car passes in the blind spot meanwhile.

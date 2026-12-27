@@ -5,7 +5,7 @@ import { blink, BLUE, brake, car, clamp, dashes, during, gaze, gauge, GREY, leav
 type Draw = (ctx: SKRSContext2D, t: number, signs: SceneSigns) => void;
 
 /** How far the road ran back until now, when the speed changes. */
-function travel(t: number, speed: (at: number) => number) {
+export function travel(t: number, speed: (at: number) => number) {
   let sum = 0;
   for (let i = 0; i < 80; i++) sum += speed(((i + 0.5) * t) / 80);
   return (sum * t) / 80;
@@ -139,8 +139,9 @@ export const TRAFFIC_SCENES = {
     person(ctx, 0, 0, t < 1.6 ? t * 10 : 0);
     ctx.restore();
     if (t > 1.2) for (const x of [264, 294]) rect(ctx, x, y + 36, 6, Math.min(80, (t - 1.2) * 90), "rgba(17,24,39,.55)"); // tyre marks
-    const hazard = t > 3 && blink(t);
-    car(ctx, 282, y, 0, BLUE, { braking: t > 1.1, blinkLeft: hazard, blinkRight: hazard });
+    gaze(ctx, 282, y - 20, -70, -20, 170, during(t, 3.1, 3.8));
+    gaze(ctx, 282, y - 20, 20, 70, 170, during(t, 4, 4.7));
+    car(ctx, 282, y, 0, BLUE, { braking: t > 1.1 });
   },
 
   shoulder(ctx, t) {
@@ -264,7 +265,7 @@ export const TRAFFIC_STAGES: Record<keyof typeof TRAFFIC_SCENES, [number, string
   give_way_road: [[0, "מכשול בצד שלנו: מאטים"], [1.6, "נותנים זכות לרכב ממול"], [3.4, "פנוי? עוקפים וחוזרים לימין"]],
   curb_marks: [[0, "אדום-לבן: אסור לעצור"], [1.9, "כחול-לבן: חניה בתשלום"], [3.8, "בלי צבע: מותר, אם אין איסור"], [5.7, "אדום-צהוב: תחנת אוטובוס"]],
   highway: [[0, "נוסעים בנתיב הימני"], [1.8, "שומרים מרחק גדול יותר"], [3.6, "תנועות הגה קטנות"], [5.2, "מסתכלים רחוק קדימה"]],
-  sudden_danger: [[0, "משהו קופץ לכביש"], [1.2, "בולמים חזק, הגה ישר"], [3, "עצרנו: אורות חירום"]],
+  sudden_danger: [[0, "משהו קופץ לכביש"], [1.2, "בולמים חזק, הגה ישר"], [3, "עצרנו: בודקים שהכול פנוי"]],
   shoulder: [[0, "מאותתים ימינה ומאטים"], [1.5, "יורדים לשול ועוצרים"], [3.2, "לפני חזרה: איתות ומבט"], [4.9, "פנוי? מאיצים ומשתלבים"]],
   shoulder_emergency: [[0, "הגלגלים ירדו לשול"], [1.6, "לא בולמים חזק, הגה יציב"], [3.2, "מאטים בהדרגה"], [4.9, "חוזרים לכביש בעדינות"]],
   mountain: [[0, "מאטים לפני הסיבוב"], [1.8, "נשארים בימין, לא חותכים"], [3.9, "יוצאים ומאיצים בעדינות"]],

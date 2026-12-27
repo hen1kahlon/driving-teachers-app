@@ -57,6 +57,7 @@ export async function unmarkFiled(formData: FormData) {
     redirect("/deadlines?error=1");
   }
   revalidatePath("/deadlines");
+  revalidatePath("/vat");
   revalidatePath("/home");
   redirect("/deadlines");
 }

@@ -9,8 +9,8 @@ type Props = {
 };
 
 async function post(path: string, body: unknown) {
-  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  return res.ok;
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  return res?.ok ?? false;
 }
 
 export function VideoEditor(p: Props) {
@@ -30,7 +30,7 @@ export function VideoEditor(p: Props) {
     const saved = words.length === 0 || (await post("/videos/transcript", { id: p.id, words }));
     const queued = saved && (await post("/videos/render", { id: p.id, style, visuals, name, city, phone }));
     setBusy(false);
-    if (!queued) return setMsg("לא הצלחנו לשלוח לעריכה. כדאי לבדוק שמספר הטלפון תקין ולנסות שוב.");
+    if (!queued) return setMsg("לא הצלחנו לשלוח לעריכה. כדאי לבדוק שיש קליטה ושמספר הטלפון תקין, ולנסות שוב.");
     router.refresh();
   }
 

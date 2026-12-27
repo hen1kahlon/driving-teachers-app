@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { SOFTWARE_OPTIONS } from "@/lib/validation";
 import { saveProfile, type ProfileFormState } from "./actions";
 import { BusinessFields } from "./BusinessFields";
@@ -41,6 +41,18 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveProfile, {});
   const [software, setSoftware] = useState(initial.software);
   const err = state.errors ?? {};
+  const form = useRef<HTMLFormElement>(null);
+
+  // The form is long and its button is at the end: go to the first field that needs fixing.
+  useEffect(() => {
+    if (!state.errors) return;
+    let el = form.current?.querySelector("p.error")?.previousElementSibling;
+    while (el && !el.matches("input, select, label:has(input)")) el = el.previousElementSibling;
+    if (el?.matches("label")) el = el.querySelector("input");
+    if (!(el instanceof HTMLElement)) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center" });
+  }, [state]);
 
   // Submit without React's automatic form reset, so a validation error never
   // wipes what the teacher already typed.
@@ -51,7 +63,7 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form ref={form} onSubmit={onSubmit} noValidate>
       <div className="card">
         <h2>פרטים אישיים</h2>
         <label htmlFor="fullName">שם פרטי ושם משפחה, כמו בתעודת הזהות</label>

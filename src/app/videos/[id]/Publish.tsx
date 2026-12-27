@@ -8,7 +8,8 @@ import { PLATFORM_HE, type Platform } from "@/lib/social/platforms";
 type Account = { id: string; platform: Platform; display_name: string };
 
 async function post(path: string, body: unknown): Promise<string | null> {
-  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  if (!res) return "אין חיבור לרשת. כדאי לבדוק את הקליטה ולנסות שוב.";
   if (res.ok) return null;
   const j = (await res.json().catch(() => null)) as { error?: string } | null;
   return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחנו לתזמן. כדאי לבדוק שנבחרה רשת ושהשעה עתידית.";
@@ -58,7 +59,7 @@ export function CancelPost({ id }: { id: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <>
-      <button className="btn secondary" onClick={async () => { setFailed((await post("/videos/unschedule", { id }).catch(() => "network")) !== null); router.refresh(); }}>ביטול</button>
+      <button className="btn secondary" onClick={async () => { setFailed((await post("/videos/unschedule", { id })) !== null); router.refresh(); }}>ביטול</button>
       {failed && <p className="error" role="alert">הביטול לא הצליח. אולי הפרסום כבר התחיל. כדאי לבדוק את המצב כאן שוב.</p>}
     </>
   );
@@ -72,7 +73,7 @@ export function ResolvePost({ id }: { id: string }) {
   const [failed, setFailed] = useState(false);
   async function send(outcome: "published" | "not_published") {
     setBusy(true);
-    setFailed((await post("/videos/resolve", { id, outcome, ref }).catch(() => "network")) !== null);
+    setFailed((await post("/videos/resolve", { id, outcome, ref })) !== null);
     setBusy(false);
     router.refresh();
   }

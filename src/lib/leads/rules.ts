@@ -1,5 +1,6 @@
 /** Pure rules for inquiries (leads). No database, no personal data in logs. */
 import { durationText } from "@/lib/he";
+import { israeliPhone } from "@/lib/phone";
 
 export const SOURCES = ["instagram", "tiktok", "facebook", "google", "easy", "referral", "whatsapp", "qr", "video", "direct"] as const;
 export type Source = (typeof SOURCES)[number];
@@ -26,11 +27,7 @@ export function sourceFrom(raw: unknown): Source {
 
 /** Israeli mobile or landline, with or without +972 / dashes. Returns local form (0521234567) or null. */
 export function normalizePhone(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  let d = raw.replace(/[\s\-().]/g, "");
-  if (d.startsWith("+972")) d = "0" + d.slice(4);
-  else if (d.startsWith("972")) d = "0" + d.slice(3);
-  return /^0[0-9]{8,9}$/.test(d) ? d : null;
+  return typeof raw === "string" && /^[\d\s\-().+]+$/.test(raw) ? israeliPhone(raw) : null;
 }
 
 export type LeadInput = {

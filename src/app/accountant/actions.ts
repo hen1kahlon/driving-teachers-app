@@ -89,7 +89,15 @@ export async function sendPackage(formData: FormData) {
   const period = periodFromRange(pkg.period_start, pkg.period_end);
   if (pkg.file_size > MAX_MAILED_BYTES) redirect(`/accountant?start=${pkg.period_start}&error=too_large`);
   const pieces: Buffer[] = [];
-  for await (const piece of readPackage(id, pkg.id, pkg.file_path)) pieces.push(piece);
+  try {
+    for await (const piece of readPackage(id, pkg.id, pkg.file_path)) pieces.push(piece);
+  } catch {
+    pieces.length = 0;
+  }
+  if (!pieces.length) {
+    logEvent({ event: "accountant.send", status: "read_failed" });
+    redirect(`/accountant?start=${pkg.period_start}&error=provider_error`);
+  }
   const result = await sendPackageEmail({
     packageId: pkg.id,
     to,
