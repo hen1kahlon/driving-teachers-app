@@ -22,8 +22,7 @@ async function signImage(id: SignId): Promise<Buffer> {
 export async function sceneSigns(scenes: SceneId[]): Promise<SceneSigns> {
   const signs: SceneSigns = {};
   for (const id of scenes) {
-    const sign = SCENE_SIGN[id];
-    if (sign) signs[sign] ??= await loadImage(await signImage(sign));
+    for (const sign of SCENE_SIGN[id] ?? []) signs[sign] ??= await loadImage(await signImage(sign));
   }
   return signs;
 }

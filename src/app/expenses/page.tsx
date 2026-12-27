@@ -115,7 +115,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <p className="muted">קבלה במייל תיפתח כשיהיה דומיין.</p>
         <p className="muted">סיווג: {Object.values(CATEGORY_HE).join(", ")}.</p>
       </details>
-      <Link className="btn link" href="/home">חזרה</Link>
+      <Link className="btn link" href="/money">חזרה</Link>
     </main>
   );
 }

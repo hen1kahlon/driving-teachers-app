@@ -60,7 +60,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
           )}
         </Link>
       ))}
-      <Link className="btn link" href="/home">חזרה</Link>
+      <Link className="btn link" href="/money">חזרה</Link>
     </main>
   );
 }

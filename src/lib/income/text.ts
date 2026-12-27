@@ -54,7 +54,7 @@ export function parseDate(raw: string): string | null {
   const mo = Number(m[2]);
   let y = Number(m[3]);
   if (y < 100) y += 2000;
-  if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
+  if (d < 1 || mo < 1 || mo > 12 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return null; // 31/02 is not a date
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 

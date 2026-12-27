@@ -1,3 +1,4 @@
+import { israeliPhone } from "./phone";
 import { z } from "zod";
 
 /** Israeli ID / company number check digit (same algorithm for ת.ז and ח.פ). */
@@ -19,17 +20,7 @@ export function normalizeIsraeliId(raw: string): string {
   return raw.replace(/\D/g, "").padStart(9, "0");
 }
 
-/** Accepts 050-1234567, +972 50 123 4567, 03-1234567. Returns 0501234567 / 031234567, or null. */
-export function normalizePhone(raw: string): string | null {
-  let d = raw.replace(/[^\d+]/g, "");
-  if (d.startsWith("+972")) d = "0" + d.slice(4);
-  else if (d.startsWith("972")) d = "0" + d.slice(3);
-  d = d.replace(/\D/g, "");
-  if (/^05\d{8}$/.test(d)) return d;
-  if (/^0[2-9]\d{7}$/.test(d)) return d;
-  if (/^07\d{8}$/.test(d)) return d;
-  return null;
-}
+export const normalizePhone = israeliPhone;
 
 export const SOFTWARE_OPTIONS = [
   { value: "adi_mobile", label: "עדי מובייל" },

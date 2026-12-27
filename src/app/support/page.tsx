@@ -93,7 +93,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       <p className="muted">היומן נשמר ולא ניתן למחיקה, גם לא על ידי התמיכה.</p>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/me">חזרה</Link>
     </main>
   );
 }

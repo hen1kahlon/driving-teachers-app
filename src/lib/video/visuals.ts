@@ -3,7 +3,7 @@
 import type { Word } from "./words";
 
 export type SignId = "stop" | "yield" | "no_entry" | "crosswalk" | `speed_${number}`;
-export type SceneId = "crosswalk" | "intersection" | "stop" | "lane_change" | "roundabout" | "parallel_parking" | "traffic_light" | "distance"
+export type SceneId = "crosswalk" | "intersection" | "stop" | "priority_signs" | "lane_change" | "roundabout" | "parallel_parking" | "traffic_light" | "distance"
   | "looking" | "keep_right" | "stop_side" | "junction_approach" | "turn_right" | "turn_left" | "u_turn" | "reverse_stop" | "reverse_turn" | "reverse_bay" | "leave_blocked"
   | "enter_exit" | "controls" | "safety_systems" | "dashboard" | "seating" | "engine_start" | "move_off" | "slow_stop" | "secure_car" | "steer_straight" | "steer_turn" | "manual_gear" | "creep" | "target_stop" | "downhill_start" | "no_handbrake_start" | "uphill_start" | "reverse_straight"
   | "speed" | "being_overtaken" | "overtaking" | "give_way_road" | "curb_marks" | "highway" | "sudden_danger" | "shoulder" | "shoulder_emergency" | "mountain" | "skid" | "emergency_vehicle" | "railway" | "night";
@@ -12,7 +12,7 @@ export type Visual = { kind: "sign"; id: SignId; start: number; end: number } | 
 export const SIGN_SECONDS = 3.5;
 /** How long each animation plays. The drawing in scenes.ts is timed to it. */
 export const SCENE_SECONDS: Record<SceneId, number> = {
-  crosswalk: 5.2, intersection: 4, stop: 5.2, lane_change: 7, roundabout: 6.1, parallel_parking: 7.2, traffic_light: 6, distance: 7.6,
+  crosswalk: 5.2, intersection: 4, stop: 5.2, priority_signs: 9.8, lane_change: 7, roundabout: 6.1, parallel_parking: 7.2, traffic_light: 6, distance: 7.6,
   looking: 6.8, keep_right: 4.8, stop_side: 8.2, junction_approach: 5.4, turn_right: 5.6, turn_left: 5.5, u_turn: 6.2, reverse_stop: 5, reverse_turn: 5.8, reverse_bay: 6.6, leave_blocked: 5.7,
   enter_exit: 7, controls: 6.6, safety_systems: 6.6, dashboard: 6.6, seating: 7.8, engine_start: 6.2, move_off: 7.2, slow_stop: 6.4, secure_car: 6, steer_straight: 5.6, steer_turn: 5.2, manual_gear: 6.8, creep: 5.8, target_stop: 4.8, downhill_start: 6.8, no_handbrake_start: 5.4, uphill_start: 6.8, reverse_straight: 5.2,
   speed: 6.6, being_overtaken: 5.4, overtaking: 6.8, give_way_road: 5.9, curb_marks: 7.6, highway: 6.8, sudden_danger: 5.2, shoulder: 6.7, shoulder_emergency: 6.8, mountain: 5.8, skid: 6.2, emergency_vehicle: 6.8, railway: 6.6, night: 6.8,
@@ -38,7 +38,7 @@ const RULES: Rule[] = [
   // The goals of the student card (lessons.ts). First, because they are longer than the general phrases below.
   ...scene("intersection", ["מתן", "זכות", "קדימה", "בצומת", "שאינו"]),
   ...scene("traffic_light", ["מתן", "זכות", "קדימה", "בצומת", "מרומזר"]),
-  ...scene("stop", ["מתן", "זכות", "קדימה", "בצומת"]),
+  ...scene("priority_signs", ["מתן", "זכות", "קדימה", "בצומת"]),
   ...scene("give_way_road", ["מתן", "זכות", "קדימה", "בדרך"], ["זכות", "קדימה", "בדרך"], ["מכשול", "בדרך"], ["מכשול", "בכביש"]),
   ...scene("enter_exit", ["כניסה", "ויציאה", "מהרכב"], ["נכנסים", "לרכב"], ["יוצאים", "מהרכב"]),
   ...scene("controls", ["מערכות", "תפעול"], ["מערכות", "התפעול"]),

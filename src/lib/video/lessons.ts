@@ -9,11 +9,11 @@ const chapter = (stage: string, name: string, goals: Goal[]): Lesson[] =>
   goals.map(([title, scene], i) => ({ stage, chapter: name, n: i + 1, title, scene }));
 
 /** Animations that are not a goal of the card. */
-export const EXTRAS: { title: string; scene: SceneId }[] = [{ title: "כיכר", scene: "roundabout" }, { title: "חניה במקביל", scene: "parallel_parking" }];
+export const EXTRAS: { title: string; scene: SceneId }[] = [{ title: "תמרור עצור", scene: "stop" }, { title: "כיכר", scene: "roundabout" }, { title: "חניה במקביל", scene: "parallel_parking" }];
 
 /** All the animations by subject, for the page of the teaching aids. */
 export const TOPICS: { name: string; scenes: SceneId[] }[] = [
-  { name: "צמתים, רמזורים ופניות", scenes: ["junction_approach", "traffic_light", "stop", "intersection", "turn_right", "turn_left", "u_turn"] },
+  { name: "צמתים, רמזורים ופניות", scenes: ["junction_approach", "traffic_light", "priority_signs", "stop", "intersection", "turn_right", "turn_left", "u_turn"] },
   { name: "כיכר", scenes: ["roundabout"] },
   { name: "נתיבים, מרחק ועקיפה", scenes: ["keep_right", "lane_change", "distance", "speed", "overtaking", "being_overtaken", "give_way_road"] },
   { name: "הולכי רגל, רכב ביטחון ומסילה", scenes: ["crosswalk", "emergency_vehicle", "railway"] },
@@ -36,7 +36,7 @@ export const LESSONS: Lesson[] = [
   ...chapter("ב", "א", [["הרגלי הסתכלות נכונים", "looking"], ["נסיעה בימין הכביש", "keep_right"], ["החלפת נתיבים", "lane_change"], ["עצירה וחניה בימין הכביש או בשמאלו", "stop_side"]]),
   ...chapter("ב", "ב", [["התקרבות לצמתים, מיקום וחציה", "junction_approach"], ["פניות ימינה", "turn_right"], ["פניות שמאלה", "turn_left"], ["פניות פרסה", "u_turn"], ["עצירת מטרה בנסיעה לאחור", "reverse_stop"], ["הפניות הרכב בנסיעה לאחור", "reverse_turn"], ["חנייה בנסיעה לאחור", "reverse_bay"], ["יציאה ממקום חסום", "leave_blocked"]]),
   ...chapter("ג", "א", [["מהירות הנסיעה", "speed"], ["שמירת רווח", "distance"], ["התנהגות נוהג רכב שנעקף", "being_overtaken"], ["עקיפת רכב נוסע", "overtaking"]]),
-  ...chapter("ג", "ב", [["מתן זכות קדימה בדרך (לא בצומת)", "give_way_road"], ["מתן זכות קדימה בצומת שאינו מתומרר ואינו מרומזר", "intersection"], ["מתן זכות קדימה בצומת בו מוצבים תמרורי מתן זכות קדימה", "stop"], ["מתן זכות קדימה בצומת מרומזר", "traffic_light"], ["התאמת הנהיגה להולכי רגל", "crosswalk"], ["חנייה בהתאם לסימונים על פני הדרך", "curb_marks"]]),
+  ...chapter("ג", "ב", [["מתן זכות קדימה בדרך (לא בצומת)", "give_way_road"], ["מתן זכות קדימה בצומת שאינו מתומרר ואינו מרומזר", "intersection"], ["מתן זכות קדימה בצומת בו מוצבים תמרורי מתן זכות קדימה", "priority_signs"], ["מתן זכות קדימה בצומת מרומזר", "traffic_light"], ["התאמת הנהיגה להולכי רגל", "crosswalk"], ["חנייה בהתאם לסימונים על פני הדרך", "curb_marks"]]),
   ...chapter("ד", "א", [["נהיגה בדרכים שאינן עירוניות במהירויות גבוהות", "highway"], ["פעולות במקרה של סכנה פתאומית", "sudden_danger"], ["ירידה מכוונת / רצונית לשול וחזרה לכביש", "shoulder"], ["ירידת חירום לשול וחזרה ממנו", "shoulder_emergency"], ["נהיגה בדרכים הרריות צרות ומפותלות", "mountain"]]),
   ...chapter("ד", "ב", [["הימנעות מהחלקה והיחלצות ממנה", "skid"], ["התייחסות לרכב ביטחון", "emergency_vehicle"], ["התנהגות במפגש מסילת ברזל", "railway"], ["נהיגה בזמן תאורה", "night"]]),
 ];

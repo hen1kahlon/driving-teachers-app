@@ -25,6 +25,25 @@ function lineFlags(line: ParsedLine, outcome: CheckOutcome): string[] {
   return [...flags];
 }
 
+/** So many document numbers in one question: more would make its address too long, or cut the answer at 1000 rows. */
+const ASK_AT_ONCE = 200;
+
+/** Which of these documents came in an earlier report. An unanswered question stops the upload: guessing "none" would count income twice. */
+export async function importedBefore(supabase: Awaited<ReturnType<typeof createClient>>, teacherId: string, source: string, docNumbers: string[]): Promise<Set<string>> {
+  const all = [...new Set(docNumbers)], known = new Set<string>();
+  for (let i = 0; i < all.length; i += ASK_AT_ONCE) {
+    const part = all.slice(i, i + ASK_AT_ONCE);
+    // The newest first and only up to the limit: the same number may sit in several reports.
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("income_lines").select("id, doc_number").eq("teacher_id", teacherId).eq("source", source).in("doc_number", part).order("id").range(from, from + 999);
+      if (error) throw new Error("db_failed");
+      for (const r of data) known.add(r.doc_number);
+      if (data.length < 1000) break;
+    }
+  }
+  return known;
+}
+
 /**
  * Takes an income report file from the signed-in teacher, reads it, checks it,
  * and stores the result. `teacherId` must come from the verified session.
@@ -60,19 +79,14 @@ export async function ingestIncomeReport(args: {
   let outcome = first.outcome;
   if (first.ok) {
     // Second pass with what we know about this teacher: id number and earlier reports.
-    const { data: profile } = await supabase.from("teacher_profiles").select("national_id_enc").eq("user_id", teacherId).maybeSingle();
+    const { data: profile, error: profileErr } = await supabase.from("teacher_profiles").select("national_id_enc").eq("user_id", teacherId).maybeSingle();
+    if (profileErr) throw new Error("db_failed");
     const teacherNationalId = profile?.national_id_enc
       ? decryptWithKey(key, profile.national_id_enc, { teacherId, field: "national_id" })
       : undefined;
-    const { data: earlier } = await supabase
-      .from("income_lines")
-      .select("doc_number")
-      .eq("teacher_id", teacherId)
-      .eq("source", first.report.source)
-      .in("doc_number", first.report.lines.map((l) => l.docNumber));
     outcome = runChecks(first.report, {
       teacherNationalId,
-      alreadyImportedDocNumbers: new Set((earlier ?? []).map((r) => r.doc_number)),
+      alreadyImportedDocNumbers: await importedBefore(supabase, teacherId, first.report.source, first.report.lines.map((l) => l.docNumber)),
     });
   }
 
@@ -113,6 +127,10 @@ export async function ingestIncomeReport(args: {
   });
   if (repErr) {
     await svc.storage.from("income-reports").remove([path]);
+    if (repErr.code === "23505") { // the same file, sent twice at the same moment
+      const { data: twin } = await supabase.from("income_reports").select("id").eq("teacher_id", teacherId).eq("file_sha256", sha256).maybeSingle();
+      if (twin) return { kind: "already_uploaded", reportId: twin.id };
+    }
     logEvent({ event: "income.upload", status: "db_failed", code: repErr.code });
     throw new Error("db_failed");
   }

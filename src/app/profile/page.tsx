@@ -22,7 +22,7 @@ export default async function ProfilePage() {
       <h1>הפרופיל שלי</h1>
       {!complete && <p className="banner" role="status">חסרים פרטים על העסק. צריך להשלים אותם כדי להמשיך.</p>}
       <ProfileForm initial={values} schools={schools} submitLabel="שמירה" />
-      {complete && <Link className="btn link" href="/home">חזרה</Link>}
+      {complete && <Link className="btn link" href="/me">חזרה</Link>}
     </main>
   );
 }

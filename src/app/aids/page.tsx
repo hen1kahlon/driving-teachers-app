@@ -1,18 +1,16 @@
 import Link from "next/link";
+import { Tiles } from "@/components/Tiles";
+import { area } from "@/lib/nav";
 import { FILMS, TOPICS } from "@/lib/video/lessons";
 
-export const metadata = { title: "אמצעי המחשה" };
+export const metadata = { title: "לשיעור" };
 
 /** Everything a teacher can show in the car, in one place: the drawing board and all the animations by subject. */
 export default function AidsPage() {
   return (
     <main>
-      <h1>אמצעי המחשה</h1>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>לוח ציור</h2>
-        <p>צמתים, כיכר, רמזורים, תמרורים ורכבים. גוררים, מציירים ומסבירים לתלמיד.</p>
-        <Link className="btn" href="/aids/board">פתיחת הלוח</Link>
-      </div>
+      <h1>לשיעור</h1>
+      <Tiles tiles={area("lesson").tiles} />
       <h2>המחשות מוכנות לפי נושא</h2>
       {TOPICS.map((t) => (
         <details className="card" key={t.name}>
@@ -22,8 +20,6 @@ export default function AidsPage() {
           </ul>
         </details>
       ))}
-      <Link className="btn secondary" href="/lessons">לפי כרטיס התלמיד</Link>
-      <Link className="btn link" href="/home">חזרה לדף הבית</Link>
     </main>
   );
 }

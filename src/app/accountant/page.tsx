@@ -111,16 +111,16 @@ export default async function AccountantPage({
         {s.months.map((m) => (
           <div key={m.month}>
             <h3>{monthLabel(m.month)}</h3>
-            <div className="row"><span>הכנסות ({qty(m.income.count, "מסמך אחד", "מסמכים")})</span><strong>{agorot(m.income.total)} ₪</strong></div>
-            <div className="row"><span>הוצאות ({qty(m.expenses.count, "מסמך אחד", "מסמכים")})</span><strong>{agorot(m.expenses.total)} ₪</strong></div>
+            <div className="row"><span>הכנסות ({qty(m.income.count, "מסמך אחד", "מסמכים")})</span><strong className="amount">{agorot(m.income.total)} ₪</strong></div>
+            <div className="row"><span>הוצאות ({qty(m.expenses.count, "מסמך אחד", "מסמכים")})</span><strong className="amount">{agorot(m.expenses.total)} ₪</strong></div>
           </div>
         ))}
         <hr />
-        <div className="row"><span>סה"כ הכנסות</span><strong>{agorot(s.income.total)} ₪</strong></div>
-        <div className="row"><span>מע"מ הכנסות</span><strong>{unknownVat.count > 0 && unknownVat.count === s.income.count ? "לא ידוע" : `${agorot(s.income.vat)} ₪`}</strong></div>
+        <div className="row"><span>סה"כ הכנסות</span><strong className="amount">{agorot(s.income.total)} ₪</strong></div>
+        <div className="row"><span>מע"מ הכנסות</span><strong className="amount">{unknownVat.count > 0 && unknownVat.count === s.income.count ? "לא ידוע" : `${agorot(s.income.vat)} ₪`}</strong></div>
         {unknownVat.count > 0 && unknownVat.count < s.income.count && <p className="warn">לא כולל {agorot(unknownVat.total)} ₪ מאלפא דרייב, שהמע"מ שלהם לא ידוע.</p>}
-        <div className="row"><span>סה"כ הוצאות</span><strong>{agorot(s.expenses.total)} ₪</strong></div>
-        <div className="row"><span>מע"מ הוצאות</span><strong>{agorot(s.expenses.vat)} ₪</strong></div>
+        <div className="row"><span>סה"כ הוצאות</span><strong className="amount">{agorot(s.expenses.total)} ₪</strong></div>
+        <div className="row"><span>מע"מ הוצאות</span><strong className="amount">{agorot(s.expenses.vat)} ₪</strong></div>
       </div>
 
       {unknownVat.count > 0 && !preview.alphaVatConfirmed && <AlphaVatQuestion />}
@@ -174,7 +174,7 @@ export default async function AccountantPage({
           )}
         </div>
       )}
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/money">חזרה</Link>
     </main>
   );
 }

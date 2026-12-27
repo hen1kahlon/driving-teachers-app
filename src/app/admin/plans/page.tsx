@@ -12,11 +12,12 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   await requireAdmin();
   const supabase = await createClient();
-  const [{ data: plans }, { data: teachers }, { data: subs }] = await Promise.all([
+  const [{ data: plans, error: e1 }, { data: teachers, error: e2 }, { data: subs, error: e3 }] = await Promise.all([
     supabase.from("plans").select("*").order("sort"),
     supabase.rpc("admin_list_teachers"),
     supabase.from("subscriptions").select("user_id, plan_id"),
   ]);
+  if (e1 || e2 || e3) throw new Error("plans_read_failed"); // an empty list would look like no plans at all
   const planOf = new Map((subs ?? []).map((s) => [s.user_id, s.plan_id]));
   const list = (plans ?? []) as Plan[];
   return (

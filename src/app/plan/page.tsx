@@ -42,7 +42,7 @@ export default async function PlanPage() {
           </div>
         </>
       )}
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/me">חזרה</Link>
     </main>
   );
 }

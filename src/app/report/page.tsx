@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "איך העסק שלי" };
 
-const ag = (n: number) => `${fmtMoney(n / 100)} ₪`;
+const ag = (n: number) => `${fmtMoney(n / 100)}\u00a0₪`;
 
 function Delta({ c, goodWhenUp }: { c: Change; goodWhenUp: boolean }) {
   if (c.diff === null) return <span className="muted">אין חודש קודם להשוואה</span>;
@@ -128,7 +128,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <p className="muted">
         המספרים לפי המסמכים שנקלטו בלבד, לפני מע"מ. זה לא רווח לצורכי מס ולא ייעוץ מס, והפרש חיובי לא לוקח בחשבון הוצאות שלא נקלטו.
       </p>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/money">חזרה</Link>
     </main>
   );
 }

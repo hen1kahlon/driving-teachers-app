@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TestBanner } from "@/components/TestBanner";
+import { Tiles } from "@/components/Tiles";
 import { qty } from "@/lib/he";
 import { grantState } from "@/lib/support/grant";
 import { loadDigest } from "@/lib/digest/load";
 import { logEvent } from "@/lib/log";
+import { area } from "@/lib/nav";
+import { daysLeft } from "@/lib/plans/trial";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "דף הבית" };
 
-const STATUS_HE = { trial: "תקופת ניסיון", active: "פעיל", canceled: "בוטל" } as const;
+/** The four most used. The rest are one tap away, in the bar. */
+const HOME_MONEY = ["/expenses/scan", "/income", "/deadlines", "/accountant"];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const { saved } = await searchParams;
@@ -19,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   if (!teacherId) redirect("/login");
 
   const [{ data: profile, error: profileErr }, { data: sub, error: subErr }] = await Promise.all([
-    supabase.from("teacher_profiles").select("full_name, report_period_months, business_type, schools(name)").eq("user_id", teacherId).maybeSingle(),
+    supabase.from("teacher_profiles").select("full_name, report_period_months, business_type").eq("user_id", teacherId).maybeSingle(),
     supabase.from("subscriptions").select("status, trial_ends_at").eq("user_id", teacherId).maybeSingle(),
   ]);
   if (profileErr || subErr) throw new Error("home_read_failed"); // not "no profile yet"
@@ -40,74 +44,56 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     .maybeSingle();
   const supportActive = lastGrant ? grantState(lastGrant) === "active" : false;
 
-  const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.trial_ends_at).getTime() - Date.now()) / 86_400_000)) : null;
-  const school = (profile.schools as unknown as { name: string } | null)?.name;
+  const left = sub?.status === "trial" ? daysLeft(sub.trial_ends_at) : null;
+  // The first thing that waits for the teacher gets the big card, and the rest go under it.
+  const first = digest?.find((d) => d.level === "action");
+  const rest = digest?.filter((d) => d !== first) ?? [];
 
   return (
     <main>
       <TestBanner />
-      <h1>שלום {profile.full_name.split(" ")[0]}</h1>
+      <h1 style={{ marginBottom: 0 }}>שלום {profile.full_name.split(" ")[0]}</h1>
+      <p className="muted" style={{ marginTop: 0 }}>{new Date().toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jerusalem" })}</p>
       {saved && <p className="ok" role="status">הפרטים נשמרו.</p>}
-      <div className="card">
-        {school && <div className="row"><span>בית ספר</span><strong>{school}</strong></div>}
-        {sub && (
-          <div className="row">
-            <span>מנוי</span>
-            <strong>
-              {STATUS_HE[sub.status as keyof typeof STATUS_HE]}
-              {sub.status === "trial" && daysLeft !== null ? (daysLeft === 0 ? ", הסתיימה" : `, ${qty(daysLeft, "עוד יום אחד", "ימים נשארו")}`) : ""}
-            </strong>
-          </div>
-        )}
-        {sub?.status === "trial" && (
-          <p className="muted">
-            חודש ראשון חינם, עד {new Date(sub.trial_ends_at).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" })}. לא ביקשנו כרטיס אשראי, ושום דבר לא יחויב בלי שתאשר/י.
-          </p>
-        )}
-      </div>
       {supportActive && (
         <div className="card">
           <p className="warn"><strong>התמיכה מחוברת לחשבון שלך (קריאה בלבד).</strong></p>
           <Link className="btn" href="/support">ביטול הגישה</Link>
         </div>
       )}
-      <div className="card">
-        <h2>מה צריך תשומת לב</h2>
-        {digest === null ? (
-          <p className="warn" role="alert">לא הצלחנו לבדוק עכשיו מה מחכה לך. אפשר לרענן את הדף בעוד רגע.</p>
-        ) : digest.length === 0 ? (
-          <p className="ok">הכול מסודר. אין מסמכים חסרים ואין משהו שמחכה לך.</p>
-        ) : (
-          <ul>
-            {digest.map((d) => (
-              <li key={d.key} className={d.level === "action" ? "" : "muted"}>
-                <Link href={d.href}>{d.text}</Link>
-              </li>
-            ))}
+      {digest === null ? (
+        <p className="warn card" role="alert">לא הצלחנו לבדוק עכשיו מה מחכה לך. אפשר לרענן את הדף בעוד רגע.</p>
+      ) : first ? (
+        <section className="hero" aria-labelledby="waiting">
+          <h2 id="waiting">מחכה לך</h2>
+          <p>{first.text}</p>
+          <Link href={first.href}>לטיפול</Link>
+        </section>
+      ) : digest.length === 0 ? (
+        <section className="hero" aria-labelledby="waiting">
+          <h2 id="waiting">מחכה לך</h2>
+          <p>הכול מסודר. אין מסמכים חסרים ואין משהו שמחכה לך.</p>
+        </section>
+      ) : null}
+      {rest.length > 0 && (
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>{first ? "עוד דברים" : "כדאי לשים לב"}</h2>
+          <ul className="goals">
+            {rest.map((d) => <li key={d.key}><Link href={d.href}>{d.text}</Link></li>)}
           </ul>
-        )}
-      </div>
-      <Link className="btn" href="/income">דוחות הכנסות</Link>
-      <Link className="btn" href="/expenses">הוצאות: קבלות וחשבוניות</Link>
-      <Link className="btn" href="/vat">דוח המע&quot;מ שלי</Link>
-      <Link className="btn" href="/deadlines">מועדי דיווח</Link>
-      <Link className="btn" href="/leads">פניות</Link>
-      <Link className="btn" href="/lessons">משימות לימוד</Link>
-      <Link className="btn" href="/aids">אמצעי המחשה ולוח ציור</Link>
-      <Link className="btn" href="/videos">סרטונים</Link>
-      <Link className="btn" href="/social">חיבור רשתות</Link>
-      <Link className="btn" href="/plan">החבילה שלי</Link>
-      <Link className="btn" href="/report">איך העסק שלי</Link>
-      <Link className="btn" href="/accountant">חבילה לרואה החשבון</Link>
-      <Link className="btn secondary" href="/support">עזרה מהתמיכה</Link>
-      <div className="card">
-        <h2>בקרוב</h2>
-        <p className="muted">עוזר אישי.</p>
-      </div>
-      <Link className="btn secondary" href="/profile">עריכת פרופיל</Link>
-      <form action="/auth/signout" method="post">
-        <button className="btn link" type="submit">יציאה</button>
-      </form>
+        </section>
+      )}
+      {left !== null && left <= 7 && (
+        <p className="notice">
+          {left === 0 ? "תקופת הניסיון הסתיימה." : `תקופת הניסיון מסתיימת בקרוב: ${qty(left, "עוד יום אחד", "ימים נשארו")}.`} <Link href="/plan">החבילה שלי</Link>
+        </p>
+      )}
+      <h2>כספים</h2>
+      <Tiles tiles={area("money").tiles.filter((t) => HOME_MONEY.includes(t.href))} />
+      <h2>לשיעור</h2>
+      <Tiles tiles={area("lesson").tiles} />
+      <h2>שיווק</h2>
+      <Tiles tiles={area("marketing").tiles.slice(0, 2)} />
     </main>
   );
 }

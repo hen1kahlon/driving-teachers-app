@@ -28,7 +28,7 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
           <Link className="btn" href="/profile">לפרטי העסק</Link>
         </div>
       )}
-      <Link className="btn link" href="/home">חזרה</Link>
+      <Link className="btn link" href="/money">חזרה</Link>
     </main>
   );
 }

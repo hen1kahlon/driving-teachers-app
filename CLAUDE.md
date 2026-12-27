@@ -23,6 +23,7 @@
 | הרשמה, פרופיל ופרטי העסק | `docs/tax-spec.md` סעיף 2 | `src/app/profile`, `src/lib/profile.ts`, `src/lib/validation.ts` |
 | מע"מ, מקדמות ודוח שנתי | `docs/tax-spec.md`, `docs/tax-rules.md` | `src/lib/tax`, `src/app/deadlines`, `src/app/vat` |
 | חבילה לרואה החשבון | `docs/accountant-package.md` | `src/lib/accountant`, `src/app/accountant` |
+| ניווט ועיצוב: הסרגל התחתון, האזורים והאריחים | | `src/lib/nav.ts`, `src/components/BottomBar.tsx`, `src/app/globals.css` |
 | "מה צריך תשומת לב" | `docs/digest.md` | `src/lib/digest`, `src/app/home` |
 | דוח חודשי | `docs/monthly-report.md` | `src/lib/report`, `src/app/report` |
 | העלאה ועריכה של סרטונים | `docs/videos.md`, `docs/video-editing.md`, `docs/local-editing-he.md` | `src/lib/video`, `src/app/videos`, `worker` |
@@ -32,6 +33,7 @@
 | לידים ודף ציבורי | `docs/leads.md` | `src/lib/leads`, `src/app/leads`, `src/app/l` |
 | חבילות מנוי | `docs/plans.md` | `src/lib/plans`, `src/app/plan` |
 | ניהול ותמיכה | `docs/support-access.md` | `src/lib/support`, `src/app/admin`, `src/app/support` |
+| תנאי שימוש ופרטיות | `docs/open-tasks.md` (`lawyer_review`) | `src/lib/terms.ts`, `src/app/terms`, `src/app/privacy` |
 | רשימת בתי הספר | `docs/schools-sources.md` | `src/app/admin/schools` |
 | הקמה והגדרות | `README.md`, `docs/setup-guide-he.md`, `.env.example` | |
 

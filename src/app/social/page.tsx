@@ -4,7 +4,7 @@ import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { PLATFORM_HE, PROVIDERS, PROVIDER_HE, type Platform } from "@/lib/social/platforms";
 import { createClient } from "@/lib/supabase/server";
-import { Disconnect } from "./Disconnect";
+import { ConfirmPost } from "@/components/ConfirmPost";
 
 export const metadata = { title: "חיבור רשתות חברתיות" };
 
@@ -32,7 +32,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         <div className="card" key={a.id}>
           <div className="row"><strong>{PLATFORM_HE[a.platform as Platform]}</strong><span>{a.display_name}</span></div>
           {a.status === "needs_reconnect" && <p className="warn">צריך לחבר מחדש.</p>}
-          <Disconnect id={a.id} />
+          <ConfirmPost label="ניתוק" warning="לנתק את החשבון? פוסטים מתוזמנים אליו יבוטלו." action="כן, לנתק" path="/social/disconnect" id={a.id} failed="הניתוק נכשל והחשבון עוד מחובר. אפשר לנסות שוב." />
         </div>
       ))}
       <div className="card">
@@ -41,7 +41,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         ))}
         <p className="muted">האפליקציה מקבלת רק הרשאה לפרסם סרטונים שאישרת. אישור הגישה מהרשת נשמר מוצפן, ורק השרת משתמש בו.</p>
       </div>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/marketing">חזרה</Link>
     </main>
   );
 }

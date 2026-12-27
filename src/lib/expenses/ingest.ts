@@ -53,14 +53,15 @@ export async function ingestExpenseFile(args: {
 
   // Pages this teacher already has, by fingerprint.
   const shas = [...new Set(split.pages.map((p) => p.sha256))];
-  const { data: known } = await supabase
+  const { data: known, error: knownErr } = await supabase
     .from("expense_pages")
     .select("id, page_sha256")
     .eq("teacher_id", teacherId)
     .in("page_sha256", shas)
     .order("created_at", { ascending: true });
+  if (knownErr) throw new Error("db_failed"); // without the answer a page could be counted twice
   const firstBySha = new Map<string, string>();
-  for (const k of known ?? []) if (!firstBySha.has(k.page_sha256)) firstBySha.set(k.page_sha256, k.id);
+  for (const k of known) if (!firstBySha.has(k.page_sha256)) firstBySha.set(k.page_sha256, k.id);
 
   const key = await getOrCreateDataKey(teacherId);
   const svc = createServiceClient();

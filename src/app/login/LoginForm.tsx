@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -112,6 +113,11 @@ export function LoginForm({
         <button className="btn" type="submit" disabled={busy}>
           {busy ? "רגע..." : mode === "signup" ? "יצירת חשבון" : "כניסה"}
         </button>
+        {mode === "signup" && (
+          <p className="muted">
+            יצירת חשבון היא הסכמה ל<Link href="/terms" target="_blank">תנאי השימוש</Link>. כאן כתוב <Link href="/privacy" target="_blank">איך שומרים על המידע שלך</Link>.
+          </p>
+        )}
       </form>
     </>
   );

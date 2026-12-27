@@ -145,6 +145,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
         );
       })}
+      <form action="/auth/signout" method="post">
+        <button className="btn link" type="submit">יציאה</button>
+      </form>
     </main>
   );
 }

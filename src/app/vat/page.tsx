@@ -20,7 +20,7 @@ import { saveShares } from "./actions";
 export const metadata = { title: "דוח המע\"מ שלי" };
 
 const VAT_SITE = "https://www.gov.il/he/service/reporting-or-payment-of-vat-reports";
-const ils = (n: number) => `${n.toLocaleString("he-IL")} ₪`;
+const ils = (n: number) => `${n.toLocaleString("he-IL")}\u00a0₪`;
 
 function BlockerLine({ b }: { b: Blocker }) {
   switch (b.code) {
@@ -200,7 +200,7 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
         <p className="muted">קניית רכב, הכנסות פטורות או בשיעור אפס, הכנסות שלא נקלטו מדוח, וחשבוניות של תקופה קודמת שלא נוכו בזמן. אם יש לך משהו מאלה, צריך להוסיף אותו לבד או לשאול רואה חשבון או יועץ מס.</p>
       </div>
       <Link className="btn link" href="/deadlines">למועדי הדיווח</Link>
-      <Link className="btn link" href="/home">חזרה</Link>
+      <Link className="btn link" href="/money">חזרה</Link>
     </main>
   );
 }
