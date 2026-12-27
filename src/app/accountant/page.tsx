@@ -174,7 +174,7 @@ export default async function AccountantPage({
           )}
         </div>
       )}
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/money">חזרה</Link>
     </main>
   );
 }

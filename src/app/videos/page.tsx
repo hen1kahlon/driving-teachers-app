@@ -33,7 +33,7 @@ export default async function VideosPage() {
         </div>
       ))}
       {!data?.length && <p className="muted">עוד לא הועלו סרטונים.</p>}
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/marketing">חזרה</Link>
     </main>
   );
 }

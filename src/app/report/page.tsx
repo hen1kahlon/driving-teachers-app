@@ -128,7 +128,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <p className="muted">
         המספרים לפי המסמכים שנקלטו בלבד, לפני מע"מ. זה לא רווח לצורכי מס ולא ייעוץ מס, והפרש חיובי לא לוקח בחשבון הוצאות שלא נקלטו.
       </p>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/money">חזרה</Link>
     </main>
   );
 }

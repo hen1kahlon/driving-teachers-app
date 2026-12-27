@@ -109,7 +109,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         ))}
       </div>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/marketing">חזרה</Link>
     </main>
   );
 }

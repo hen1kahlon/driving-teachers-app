@@ -200,7 +200,7 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
         <p className="muted">קניית רכב, הכנסות פטורות או בשיעור אפס, הכנסות שלא נקלטו מדוח, וחשבוניות של תקופה קודמת שלא נוכו בזמן. אם יש לך משהו מאלה, צריך להוסיף אותו לבד או לשאול רואה חשבון או יועץ מס.</p>
       </div>
       <Link className="btn link" href="/deadlines">למועדי הדיווח</Link>
-      <Link className="btn link" href="/home">חזרה</Link>
+      <Link className="btn link" href="/money">חזרה</Link>
     </main>
   );
 }

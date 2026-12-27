@@ -41,7 +41,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         ))}
         <p className="muted">האפליקציה מקבלת רק הרשאה לפרסם סרטונים שאישרת. אישור הגישה מהרשת נשמר מוצפן, ורק השרת משתמש בו.</p>
       </div>
-      <Link className="btn secondary" href="/home">חזרה</Link>
+      <Link className="btn secondary" href="/marketing">חזרה</Link>
     </main>
   );
 }
