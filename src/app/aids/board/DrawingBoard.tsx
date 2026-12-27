@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  add, change, COLORS, draw, EMPTY, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, placeAt, PLACES, reach, read, remove, resized, routesOf, SIGNS, snapped, THINGS, timeOf, turned, W,
-  type Board, type Color, type Item, type Place, type Stroke, type Thing,
+  add, change, COLORS, draw, EMPTY, forward, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, PLACES, planOf, reach, read, ready, remove, resized, routesOf, SELF, shown, SIGNS, snapped, THINGS, turned, W, wake,
+  type Board, type Color, type Item, type Mover, type Place, type Stroke, type Thing,
 } from "@/lib/board/board";
 import { Defs, Ground, Picture } from "./Drawings";
 
-const KEPT = "drawing-board";
+const KEPT = "drawing-board-2", BEFORE = "drawing-board"; // the second one is from before the lights changed by themselves
+const clock = () => Date.now() / 1000;
 const TABS = { place: "כביש", thing: "רכבים", sign: "תמרורים", more: "תוספות", pen: "ציור" } as const;
 type Tab = keyof typeof TABS;
 type Tool = "pen" | "arrow" | "eraser";
@@ -26,14 +27,18 @@ export function DrawingBoard() {
   const [chosen, setChosen] = useState<number | null>(null);
   const [line, setLine] = useState<[number, number][] | null>(null);
   const [full, setFull] = useState(false);
-  const [drive, setDrive] = useState<Map<number, { x: number; y: number; angle: number }> | null>(null);
+  const [drive, setDrive] = useState<Map<number, Mover> | null>(null);
+  const [second, setSecond] = useState(0);
   const frame = useRef(0);
   const svg = useRef<SVGSVGElement>(null);
   const grab = useRef<(Grab & { pointer: number; before: Board; moved: boolean }) | null>(null);
 
   // The last board stays on this device only, so a refresh in the middle of a lesson does not lose it.
   useEffect(() => {
-    try { setBoard(read(localStorage.getItem(KEPT))); } catch { /* the browser does not keep anything */ }
+    try {
+      const kept = localStorage.getItem(KEPT);
+      setBoard(kept === null ? wake(read(localStorage.getItem(BEFORE))) : read(kept));
+    } catch { /* the browser does not keep anything */ }
     setLoaded(true);
   }, []);
   useEffect(() => {
@@ -41,19 +46,31 @@ export function DrawingBoard() {
     try { localStorage.setItem(KEPT, JSON.stringify(board)); } catch { /* no room: the board still works */ }
   }, [board, loaded]);
 
-  // The example: every vehicle with an arrow goes along it, waits a moment at the end and comes back.
+  // One clock for all the lights that change by themselves.
+  const lights = board.items.some((i) => i.state >= (SELF[i.what] ?? 99));
+  useEffect(() => {
+    if (!lights) return;
+    const tick = () => setSecond(Math.floor(clock()));
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [lights]);
+
+  // The example: every vehicle with an arrow goes along it, stops at a red light, waits a moment at the end and comes back.
   const routes = useMemo(() => routesOf(board), [board]);
+  const plan = useMemo(() => planOf(board), [board]);
   const stop = () => { cancelAnimationFrame(frame.current); setDrive(null); };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   function play() {
-    const now = chosen !== null && routes.some((r) => r.id === chosen) ? routes.filter((r) => r.id === chosen) : routes;
-    const items = new Map(board.items.map((i) => [i.id, i]));
-    const end = Math.max(...now.map(timeOf)) + 1300;
-    let began = 0;
+    let movers = ready(board, routes.some((r) => r.id === chosen) ? chosen : null), before = 0, still = 0;
     const step = (time: number) => {
-      began ||= time;
-      if (time - began > end) return setDrive(null);
-      setDrive(new Map(now.map((r) => [r.id, placeAt(r, items.get(r.id)!, (time - began) / timeOf(r))])));
+      const dt = before ? Math.min(0.1, (time - before) / 1000) : 0;
+      before = time;
+      movers = forward(movers, dt, clock(), plan);
+      // At the end, or in front of a light that stays red because the teacher chose so.
+      still = movers.every((m) => m.done || m.held) ? still + dt : 0;
+      if (still > (movers.some((m) => m.held) ? 3 : 1.3)) return setDrive(null);
+      setDrive(new Map(movers.map((m) => [m.start.id, m])));
       frame.current = requestAnimationFrame(step);
     };
     cancelAnimationFrame(frame.current);
@@ -192,12 +209,12 @@ export function DrawingBoard() {
       <svg className="board-ground" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><Ground place={board.place} /></svg>
       <svg ref={svg} className="board-stage" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="לוח ציור" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {layered(board.items).map((i) => {
-          const p = drive?.get(i.id) ?? i, stands = kindOf(i.what) === "stands";
+          const p = drive?.get(i.id) ?? i, stands = kindOf(i.what) === "stands", state = stands ? shown(i, second, plan) : p.state;
           return (
             <g key={i.id} data-item={i.id} className="board-item" tabIndex={0} role="button" aria-label={nameOf(i.what)} aria-pressed={i.id === chosen} onKeyDown={(e) => key(e, i)}
               transform={`translate(${p.x} ${p.y}) rotate(${stands ? 0 : p.angle}) scale(${i.size})`} style={{ pointerEvents: drawing ? "none" : "auto" }}>
               <circle r={isKerb(i.what) ? 26 : 42} fill="transparent" />
-              <Picture what={i.what} state={i.state} angle={stands ? i.angle : 0} />
+              <Picture what={i.what} state={state} angle={stands ? i.angle : 0} />
             </g>
           );
         })}

@@ -2,7 +2,7 @@
 // Only signs and lights are seen from the front, on a pole, so they can always be read.
 import { memo } from "react";
 import type { Item, Place, Thing } from "@/lib/board/board";
-import { H, isSign, KERB_HALF, W } from "@/lib/board/board";
+import { BRAKES, H, isSign, KERB_HALF, W } from "@/lib/board/board";
 
 // The roads go on past the board, so on a full screen of any shape they reach the edge.
 const TOP = -600, END = H + 600, LEFT = -900, RIGHT = W + 900;
@@ -169,9 +169,15 @@ const Paint = ({ d, color, shade = "b-body" }: { d: string; color: string; shade
 const both = (d: React.ReactNode) => <>{d}<g transform="scale(-1 1)">{d}</g></>;
 const RED = "#ff2d2d";
 
-/** Lights and shadow of everything with four wheels. State: 0 plain, 1 signals right, 2 signals left, 3 brakes. */
+/** State: 0 plain, 1 signals right, 2 signals left, 3 brakes. While it drives it can brake and signal together. */
+const lit = (state: number) => ({ brakes: state === 3 || state >= BRAKES, signal: state % BRAKES === 3 ? 0 : state % BRAKES });
+const Blinker = ({ side, x, ys }: { side: number; x: number; ys: number[] }) => side > 0 && (
+  <g className="board-blink" transform={`scale(${side === 1 ? 1 : -1} 1)`}>{ys.map((y) => <g key={y} fill="#ff9d1c"><circle cx={x} cy={y} r={11} opacity={0.4} /><circle cx={x} cy={y} r={5.5} /></g>)}</g>
+);
+
+/** Lights and shadow of everything with four wheels. */
 function Vehicle({ w, l, state, children }: { w: number; l: number; state: number; children: React.ReactNode }) {
-  const x = w / 2, y = l / 2, on = state === 3;
+  const x = w / 2, y = l / 2, { brakes: on, signal } = lit(state);
   return (
     <>
       <rect x={-x - 4} y={-y - 3} width={w + 8} height={l + 8} rx={13} fill="#0002" /><rect x={-x - 2} y={-y} width={w + 4} height={l + 3} rx={11} fill="#0004" />
@@ -182,7 +188,7 @@ function Vehicle({ w, l, state, children }: { w: number; l: number; state: numbe
         <path d={`M${x - 2} ${y - 7}Q${x - 4} ${y - 2} ${x - 13} ${y - 1}L${x - 12} ${y - 4}Q${x - 6} ${y - 5} ${x - 2} ${y - 7}Z`} fill={on ? RED : "#a01818"} stroke={on ? RED : "#0005"} strokeWidth={on ? 3 : 0.6} />
       </>)}
       {on && <><ellipse cx={-x + 8} cy={y + 3} rx={11} ry={6} fill={RED} opacity={0.4} /><ellipse cx={x - 8} cy={y + 3} rx={11} ry={6} fill={RED} opacity={0.4} /></>}
-      {(state === 1 || state === 2) && <g className="board-blink" transform={`scale(${state === 1 ? 1 : -1} 1)`}>{[-y + 5, y - 5].map((cy) => <g key={cy} fill="#ff9d1c"><circle cx={x - 2} cy={cy} r={10} opacity={0.4} /><circle cx={x - 2} cy={cy} r={5} /></g>)}</g>}
+      <Blinker side={signal} x={x - 2} ys={[-y + 5, y - 5]} />
     </>
   );
 }
@@ -232,13 +238,13 @@ function Pole({ angle, children }: { angle: number; children: React.ReactNode })
 const LAMP = { red: "#ff3b30", yellow: "#ffc51f", green: "#22d15a" } as const;
 type Lamp = keyof typeof LAMP;
 /** For every state of the light: which lamps are on, and whether they blink. The colours are signs 701 to 706 of the official board. */
-const LIT: { on: Lamp[]; how?: string }[] = [{ on: ["red"] }, { on: ["red", "yellow"] }, { on: ["green"] }, { on: ["yellow"] }, { on: ["green"], how: "board-blink" }, { on: ["yellow"], how: "board-blink" }, { on: ["red", "yellow", "green"], how: "board-auto" }];
+const LIT: { on: Lamp[]; how?: string }[] = [{ on: ["red"] }, { on: ["red", "yellow"] }, { on: ["green"] }, { on: ["yellow"] }, { on: ["green"], how: "board-blink lamp" }, { on: ["yellow"], how: "board-blink lamp" }];
 function Bulb({ y, lamp, on, how = "", children }: { y: number; lamp: Lamp; on: boolean; how?: string; children?: React.ReactNode }) {
   return (
     <g transform={`translate(0 ${y})`}>
       <circle r={9.5} fill="#1d2125" stroke="#000" strokeWidth={1} />
       {children && !on && <g stroke="#4a5056" fill="#4a5056">{children}</g>}
-      {on && <g className={how === "board-auto" ? `${how} ${lamp}` : how}>
+      {on && <g className={how}>
         <circle r={14} fill={LAMP[lamp]} opacity={0.28} />
         {children ? <><circle r={9.5} fill="#0b0d0e" /><g stroke={LAMP[lamp]} fill={LAMP[lamp]}>{children}</g></> : <><circle r={9} fill={LAMP[lamp]} /><circle cx={-3} cy={-3} r={3} fill="#fff" opacity={0.45} /></>}
       </g>}
@@ -301,13 +307,14 @@ const DRAW: Record<Thing, (state: number) => React.ReactNode> = {
       <rect x={-13} y={5} width={26} height={27} rx={3} fill="#dfe4e7" stroke="#0004" /><path d="M-9 11H9M-9 18.5H9M-9 26H9" stroke="#9aa2a8" strokeWidth={2} />
     </Vehicle>
   ),
-  motorcycle: () => (
+  motorcycle: (s) => (
     <>
       <rect x={-8} y={-32} width={18} height={68} rx={9} fill="#0003" />
       <rect x={-3.5} y={-34} width={7} height={18} rx={3.5} fill="#111417" /><rect x={-4} y={15} width={8} height={19} rx={4} fill="#111417" />
       <Paint d="M-5 -22Q0 -28 5 -22L8 -8L5 8L6 24Q0 30 -6 24L-5 8L-8 -8Z" color="#c2201f" /><path d="M-3 -25Q0 -27 3 -25L2 -22H-2Z" fill="#fffbe6" />
-      <path d="M-15 -13Q0 -19 15 -13" fill="none" stroke="#23282d" strokeWidth={3.5} strokeLinecap="round" /><path d="M-3 26H3" stroke="#ff2d2d" strokeWidth={3} />
+      <path d="M-15 -13Q0 -19 15 -13" fill="none" stroke="#23282d" strokeWidth={3.5} strokeLinecap="round" /><path d="M-3 26H3" stroke={lit(s).brakes ? "#ff2d2d" : "#a01818"} strokeWidth={lit(s).brakes ? 6 : 3} />
       <Rider color="#2b3540" helmet="#e6e9ec" />
+      <Blinker side={lit(s).signal} x={9} ys={[-20, 24]} />
     </>
   ),
   bicycle: () => (
@@ -328,7 +335,7 @@ const DRAW: Record<Thing, (state: number) => React.ReactNode> = {
     </>
   ),
   light: (s) => <><Case y={-54} h={70} />{(["red", "yellow", "green"] as const).map((c, i) => <Bulb key={c} y={-41 + i * 22} lamp={c} on={LIT[s].on.includes(c)} how={LIT[s].how} />)}</>,
-  walk_light: (s) => <><Case y={-52} h={49} /><Bulb y={-39} lamp="red" on={s === 0}>{STANDS}</Bulb><Bulb y={-16} lamp="green" on={s > 0} how={s === 2 ? "board-blink" : ""}>{WALKS}</Bulb></>,
+  walk_light: (s) => <><Case y={-52} h={49} /><Bulb y={-39} lamp="red" on={s === 0}>{STANDS}</Bulb><Bulb y={-16} lamp="green" on={s === 1}>{WALKS}</Bulb></>,
   walk_flash: () => <><Case y={-52} h={42} w={42} /><g transform="translate(0 -31)"><circle r={17} fill="#5c4a12" /><g className="board-blink"><circle r={21} fill={LAMP.yellow} opacity={0.3} /><circle r={17} fill={LAMP.yellow} /></g><g transform="scale(1.7)" stroke="#111" fill="#111">{WALKS}</g></g></>,
   island: (s) => ISLANDS[s],
   kerb_blue: (s) => <Kerb color="#1d5fc4" state={s} />,
