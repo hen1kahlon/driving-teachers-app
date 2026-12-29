@@ -42,6 +42,9 @@ beforeAll(async () => {
   teacher = await signUp(oldMail);
   admin = await signUp(adminMail);
   await svc.auth.admin.updateUserById(teacher.id, { email_confirm: true });
+  // Failed alerts left in the local database by an earlier manual check would be counted as ours.
+  const now = new Date().toISOString();
+  await svc.from("support_notifications").update({ admin_alerted_at: now, admin_ack_at: now }).eq("status", "failed").is("admin_ack_at", null);
 });
 afterAll(async () => { await deleteUsers([teacher.id, admin.id]); });
 

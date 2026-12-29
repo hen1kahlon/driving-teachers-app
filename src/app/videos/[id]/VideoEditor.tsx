@@ -53,9 +53,9 @@ export function VideoEditor(p: Props) {
       <h3>המחשות</h3>
       <label><input type="checkbox" checked={visuals} onChange={(e) => setVisuals(e.target.checked)} /> להוסיף תמרורים והמחשות של צמתים ומעברי חציה כשמדברים עליהם</label>
       <h3>בלוק סיום</h3>
-      <input placeholder="שם" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-      <input placeholder="עיר" value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} />
-      <input placeholder="טלפון" value={phone} maxLength={20} inputMode="tel" onChange={(e) => setPhone(e.target.value)} />
+      <input aria-label="שם" placeholder="שם" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+      <input aria-label="עיר" placeholder="עיר" value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} />
+      <input aria-label="טלפון" placeholder="טלפון" value={phone} maxLength={20} inputMode="tel" onChange={(e) => setPhone(e.target.value)} />
       <button className="btn" disabled={busy} onClick={edit}>{busy ? "שולח..." : p.status === "ready" ? "עריכה מחדש" : "עריכת הסרטון"}</button>
       {msg && <p role="alert">{msg}</p>}
     </div>
