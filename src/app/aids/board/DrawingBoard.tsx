@@ -16,7 +16,7 @@ type Tool = "pen" | "arrow" | "eraser";
 const TOOLS: Record<Tool, string> = { arrow: "חץ", pen: "קו חופשי", eraser: "מחק" };
 const COLOR_NAMES: Record<Color, string> = { red: "אדום", yellow: "צהוב", white: "לבן", blue: "כחול", black: "שחור" };
 
-type Grab = { how: "move"; id: number; dx: number; dy: number } | { how: "turn"; id: number } | { how: "draw" } | { how: "erase" };
+type Grab = { how: "move"; id: number; dx: number; dy: number } | { how: "turn"; id: number } | { how: "draw" } | { how: "erase" } | { how: "tap" };
 
 export function DrawingBoard() {
   const [board, setBoard] = useState<Board>(EMPTY);
@@ -48,6 +48,15 @@ export function DrawingBoard() {
     if (!loaded) return;
     try { localStorage.setItem(KEPT, JSON.stringify(board)); } catch { /* no room: the board still works */ }
   }, [board, loaded]);
+
+  // A finger that holds something moves only that thing. A finger on the empty road scrolls the page to the tools below.
+  useEffect(() => {
+    const stage = svg.current!;
+    const hold = (e: TouchEvent) => { if (grab.current && grab.current.how !== "tap" && e.cancelable) e.preventDefault(); };
+    stage.addEventListener("touchstart", hold, { passive: false });
+    stage.addEventListener("touchmove", hold, { passive: false });
+    return () => { stage.removeEventListener("touchstart", hold); stage.removeEventListener("touchmove", hold); };
+  }, []);
 
   // One clock for all the lights that change by themselves.
   const lights = board.items.some((i) => i.state >= (SELF[i.what] ?? 99));
@@ -114,13 +123,13 @@ export function DrawingBoard() {
 
   function down(e: React.PointerEvent<SVGSVGElement>) {
     if (grab.current || (e.pointerType === "mouse" && e.button !== 0)) return; // one finger at a time
-    if (drive) return stop();
     const [x, y] = at(e);
     const hit = (e.target as Element).closest("[data-item],[data-turn]");
     const start = (g: Grab) => {
       grab.current = { ...g, pointer: e.pointerId, before: board, moved: false };
       svg.current!.setPointerCapture(e.pointerId);
     };
+    if (drive) return start({ how: "tap" });
     if (drawing) {
       setChosen(null);
       if (tool === "eraser") { start({ how: "erase" }); erase(e); return; }
@@ -131,7 +140,7 @@ export function DrawingBoard() {
     }
     const id = Number(hit?.getAttribute("data-item") ?? hit?.getAttribute("data-turn"));
     const item = hit && board.items.find((i) => i.id === id);
-    if (!item) return setChosen(null);
+    if (!item) return start({ how: "tap" });
     setChosen(id);
     start(hit.hasAttribute("data-turn") ? { how: "turn", id } : { how: "move", id, dx: item.x - x, dy: item.y - y });
   }
@@ -143,7 +152,7 @@ export function DrawingBoard() {
 
   function move(e: React.PointerEvent<SVGSVGElement>) {
     const g = grab.current;
-    if (!g || g.pointer !== e.pointerId) return;
+    if (!g || g.pointer !== e.pointerId || g.how === "tap") return;
     const [x, y] = at(e);
     if (g.how === "erase") return erase(e);
     if (g.how === "draw") {
@@ -177,7 +186,10 @@ export function DrawingBoard() {
     const g = grab.current;
     if (!g || g.pointer !== e.pointerId) return;
     grab.current = null;
-    if (g.how === "draw") {
+    if (g.how === "tap") {
+      if (e.type === "pointercancel") return; // it became a scroll: what was chosen stays chosen
+      if (drive) stop(); else setChosen(null);
+    } else if (g.how === "draw") {
       if (line) apply(draw(board, { color, arrow: tool === "arrow", points: line }));
       setLine(null);
     } else if (g.moved) keep(g.before);
@@ -216,7 +228,7 @@ export function DrawingBoard() {
       <div className="board-view">
       {/* The road is a picture of its own below, so it is not painted again while the cars move. */}
       <svg className="board-ground" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><Ground place={board.place} /></svg>
-      <svg ref={svg} className="board-stage" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="לוח ציור" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <svg ref={svg} className={drawing && !drive ? "board-stage draws" : drive ? "board-stage" : "board-stage grabs"} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="לוח ציור" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {layered(board.items).map((i) => {
           const p = drive?.get(i.id) ?? i, stands = kindOf(i.what) === "stands", state = stands ? shown(i, second, plan) : p.state;
           return (
