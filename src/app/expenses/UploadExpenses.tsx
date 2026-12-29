@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EXPENSE_UPLOAD_ERRORS } from "@/lib/expenses/messages";
+import { FILE_WAIT_MS, post } from "@/lib/post";
 
 type FileLine = { name: string; text: string; ok: boolean };
 type ProcessReply = { processed: number; remaining: number; capReached: boolean; notConfigured: boolean; failed: boolean };
@@ -17,9 +18,9 @@ export function UploadExpenses({ waiting, ocrReady }: { waiting: number; ocrRead
   const resumed = useRef(false);
 
   async function readPages() {
-    let done = 0;
+    let done = 0, idle = 0;
     for (let round = 0; round < 100; round++) {
-      const res = await fetch("/expenses/process", { method: "POST" }).catch(() => null); // no reception: say so, do not stay "working"
+      const res = await post("/expenses/process", undefined, 130_000); // no reception: say so, do not stay "working"
       const reply = (await res?.json().catch(() => null)) as ProcessReply | null | undefined;
       if (!res?.ok || !reply) {
         setStopNote("הקריאה נעצרה בגלל תקלה. הקבצים נשמרו, ונמשיך כשתחזור לדף.");
@@ -40,7 +41,13 @@ export function UploadExpenses({ waiting, ocrReady }: { waiting: number; ocrRead
         break;
       }
       if (!reply.remaining) break;
-      if (!reply.processed) await new Promise((r) => setTimeout(r, 2000)); // another tab is reading
+      // Another tab is reading, or a page was left in the middle and is free again after three minutes.
+      idle = reply.processed ? 0 : idle + 1;
+      if (idle > 10) {
+        setStopNote("העמודים שנשארו עדיין בקריאה. אפשר לצאת, ונמשיך כשתחזור לדף.");
+        break;
+      }
+      if (idle) await new Promise((r) => setTimeout(r, 2000));
       router.refresh();
     }
     setProgress(null);
@@ -56,7 +63,8 @@ export function UploadExpenses({ waiting, ocrReady }: { waiting: number; ocrRead
       const body = new FormData();
       body.append("file", file);
       try {
-        const res = await fetch("/expenses/upload", { method: "POST", body });
+        const res = await post("/expenses/upload", body, FILE_WAIT_MS);
+        if (!res) throw new Error("no_answer");
         const reply = await res.json().catch(() => ({ error: "failed" }));
         if (!res.ok) {
           out.push({ name: file.name, ok: false, text: EXPENSE_UPLOAD_ERRORS[reply.error] ?? EXPENSE_UPLOAD_ERRORS.failed });

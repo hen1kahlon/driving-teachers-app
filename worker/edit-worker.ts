@@ -24,9 +24,12 @@ if (!url || !key) throw new Error("missing Supabase settings");
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const log = (event: string, extra: Record<string, string | number> = {}) => console.log(JSON.stringify({ event, ...extra })); // no names, no content
 
+/** Longer than any real edit. A program that hangs on one file must not hold all the others. */
+const RUN_LIMIT_MS = 45 * 60_000;
+
 function run(cmd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args);
+    const p = spawn(cmd, args, { timeout: RUN_LIMIT_MS, killSignal: "SIGKILL" });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));

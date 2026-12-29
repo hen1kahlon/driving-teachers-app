@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "sharp", "exceljs"],
   async headers() {
     return [
+      { source: "/board/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
+      { source: "/lesson-films/:file*", headers: [{ key: "Cache-Control", value: "private, max-age=3600" }] },
       {
         source: "/:path*",
         headers: [

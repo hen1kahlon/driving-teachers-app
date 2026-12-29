@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { TestBanner } from "@/components/TestBanner";
 import { signedInTeacher } from "@/lib/expenses/view";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       <TestBanner />
       <h1>{v.title || "סרטון"}</h1>
       <p><strong>{STATUS_HE[status]}</strong></p>
+      {(QUEUED.includes(v.status) || WORKING.includes(v.status)) && <AutoRefresh />}
       {QUEUED.includes(v.status) && (waitsLong(v.updated_at)
         ? <p className="warn">הסרטון שמור, אבל העריכה עוד לא התחילה לעבוד עליו, וזה לוקח יותר מהרגיל. לא צריך להעלות אותו שוב: הוא יטופל ברגע שהעריכה תחזור לפעול.</p>
         : <p className="notice">הסרטון שמור ומחכה בתור. העבודה עליו עוד לא התחילה, ואפשר לצאת מהדף ולחזור אחר כך.</p>)}

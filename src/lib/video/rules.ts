@@ -19,9 +19,18 @@ export const STATUS_HE = {
 /** In the queue for more than an hour: most likely nothing is working on it, and the teacher should know. */
 export const waitsLong = (since: string, now = Date.now()) => now - Date.parse(since) > 3_600_000;
 
+const BY_NAME: Record<string, (typeof VIDEO_TYPES)[number]> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", qt: "video/quicktime", webm: "video/webm" };
+/** Some phones and browsers do not say what a file is, or use another name for it. Then its ending decides. A type that is clearly something else stays refused. */
+export function videoType(name: unknown, type: unknown): (typeof VIDEO_TYPES)[number] | null {
+  const known = VIDEO_TYPES.find((x) => x === type);
+  if (known) return known;
+  if (type && type !== "application/octet-stream" && !String(type).startsWith("video/")) return null;
+  return BY_NAME[String(name ?? "").toLowerCase().split(".").pop() ?? ""] ?? null;
+}
+
 export function checkVideoRequest(name: unknown, size: unknown, type: unknown):
   { ok: true; title: string; size: number; type: (typeof VIDEO_TYPES)[number] } | { ok: false; code: "bad_type" | "empty" | "too_large" } {
-  const t = VIDEO_TYPES.find((x) => x === type);
+  const t = videoType(name, type);
   if (!t) return { ok: false, code: "bad_type" };
   const n = Number(size);
   if (!Number.isFinite(n) || n <= 0) return { ok: false, code: "empty" };

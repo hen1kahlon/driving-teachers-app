@@ -61,7 +61,7 @@ export function createAnthropicOcr(opts: {
   fetch?: typeof globalThis.fetch;
 }): OcrProvider {
   // The address is fixed on purpose: a stray ANTHROPIC_BASE_URL in the environment must not reroute receipts.
-  const client = new Anthropic({ ...(opts.apiKey ? { apiKey: opts.apiKey } : {}), baseURL: "https://api.anthropic.com", maxRetries: 2, timeout: 60_000, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
+  const client = new Anthropic({ ...(opts.apiKey ? { apiKey: opts.apiKey } : {}), baseURL: "https://api.anthropic.com", maxRetries: 1, timeout: 40_000, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
   const model = opts.model ?? DEFAULT_OCR_MODEL;
   return {
     name: model,

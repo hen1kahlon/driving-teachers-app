@@ -2,17 +2,18 @@
  * The terms of use. A draft until a lawyer approves it (launch gate `lawyer_review`).
  * The limits are written to hold under the Standard Contracts Law: a term that takes away all liability, the right to
  * go to court, or lets one side change prices alone is presumed unfair, and would protect less than a moderate one.
- * After a change of substance: a new version date, and a notice to the teachers.
+ * Any change here needs a new version date (a test checks it). From that moment every teacher signs again on the next
+ * visit (/accept), so a change of substance goes up only after the notice that the terms promise.
  */
-export const TERMS_VERSION = "27.12.2026";
+export const TERMS_VERSION = "29.12.2026";
 
 export const TERMS: { title: string; points: string[] }[] = [
   {
     title: "מי אנחנו ועל מה ההסכם",
     points: [
       "\"האפליקציה\" או \"אנחנו\": האפליקציה, האתר, הכלים שבהם ומי שמפעיל אותם. שם המפעיל, המספר שלו, הכתובת ודרכי הקשר יופיעו כאן לפני הפתיחה למורים.",
-      "\"מורה\": מי שנרשם לאפליקציה. האפליקציה מיועדת לעסק של מורה נהיגה, מגיל 18, עם רישיון הוראה בתוקף.",
-      "ההרשמה והשימוש הם הסכמה לתנאים האלה. מי שלא מסכים להם, לא נרשם ולא משתמש.",
+      "\"מורה\": מי שנרשם לאפליקציה. האפליקציה מיועדת לעסק של מורה נהיגה, מגיל 21, עם רישיון הוראה בתוקף.",
+      "לפני תחילת השימוש המורה קורא את התנאים ומאשר אותם בשמו המלא. אנחנו שומרים את השם, המועד והנוסח שאושר. מי שלא מסכים לתנאים, לא משתמש באפליקציה.",
       "ההסכם הוא בין המורה לבינינו. תלמידים, הורים, בתי ספר ורואי חשבון אינם צד לו.",
     ],
   },
@@ -20,7 +21,8 @@ export const TERMS: { title: string; points: string[] }[] = [
     title: "מה האפליקציה עושה ומה לא",
     points: [
       "האפליקציה אוספת מסמכי הכנסות והוצאות, מכינה חבילה לרואה החשבון, מזכירה מועדים, עוזרת לערוך ולפרסם סרטונים, מרכזת פניות ומציגה המחשות ללימוד.",
-      "היא לא מנהלת ספרי חשבונות לפי הוראות ניהול ספרים, לא מפיקה חשבוניות או קבלות, לא קובעת שיעורים ולא מגישה דוחות לרשויות במקום המורה.",
+      "היא לא מנהלת ספרי חשבונות לפי הוראות ניהול ספרים, לא מפיקה חשבוניות או קבלות ולא קובעת שיעורים.",
+      "דיווח נעשה רק באישור המורה: החבילה נשלחת לרואה החשבון אחרי שהמורה בדק אותה ואישר את השליחה. לדיווח לרשויות האפליקציה מכינה את הנתונים, והמורה מגיש אותם בשמו באתר הרשמי.",
       "אנחנו לא מתחייבים שהשימוש יביא תלמידים, הכנסה, חיסכון במס או תוצאה מסוימת אחרת.",
     ],
   },
@@ -132,3 +134,9 @@ export const TERMS: { title: string; points: string[] }[] = [
     ],
   },
 ];
+
+/** A first and a last name, as the teacher typed them. Null when it cannot be a full name. */
+export function signedName(typed: string): string | null {
+  const name = typed.trim().replace(/\s+/g, " ");
+  return name.length <= 80 && /^\p{L}[\p{L}\p{M}'"׳״.-]*( [\p{L}\p{M}'"׳״.-]+)+$/u.test(name) ? name : null;
+}

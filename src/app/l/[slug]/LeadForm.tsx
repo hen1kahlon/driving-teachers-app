@@ -1,5 +1,6 @@
 "use client";
 
+import { post } from "@/lib/post";
 import { useState } from "react";
 import { ERROR_HE, LICENSE_HE, LICENSES, THEORY, THEORY_HE, type Source } from "@/lib/leads/rules";
 
@@ -16,7 +17,7 @@ export function LeadForm({ slug, source, retentionDays, initialError }: { slug: 
     const body = new FormData(e.currentTarget);
     setBusy(true);
     setError(undefined);
-    const res = await fetch("/api/leads", { method: "POST", headers: { accept: "application/json" }, body }).catch(() => null);
+    const res = await post("/api/leads", body);
     const reply = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (reply?.ok) {
       window.location.assign(`/l/${slug}?sent=1`);

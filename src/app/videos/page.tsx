@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { TestBanner } from "@/components/TestBanner";
 import { israelDate } from "@/lib/expenses/checks";
 import { fmtDay, signedInTeacher } from "@/lib/expenses/view";
@@ -21,6 +22,7 @@ export default async function VideosPage() {
       <TestBanner />
       <h1>סרטונים</h1>
       <p>מעלים סרטון גולמי, והמערכת תערוך אותו עם כתוביות ותציג לך לאישור לפני כל פרסום.</p>
+      {data.some((v) => ["uploaded", "transcribing", "render_queued", "rendering"].includes(v.status)) && <AutoRefresh />}
       <UploadVideo />
       <p className="notice">אחרי ההעלאה המערכת מתמללת, ואז אפשר לתקן מילים ולבחור סגנון. אחרי שהסרטון הערוך מאושר אפשר לתזמן לו פרסום ברשתות.</p>
       <p className="muted">הקובץ המקורי נשמר {ORIGINAL_DAYS} יום והסרטון הערוך {EDITED_DAYS} יום, מהפעולה האחרונה שלך בסרטון. אחר כך הם נמחקים. שבוע לפני שסרטון נמחק לגמרי תופיע תזכורת בדף הבית.</p>

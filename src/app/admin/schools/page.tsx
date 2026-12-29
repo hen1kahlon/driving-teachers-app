@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { SubmitButton } from "@/components/SubmitButton";
 import { TestBanner } from "@/components/TestBanner";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
@@ -30,21 +32,21 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
             <>
               <form action={verifySchool}>
                 <input type="hidden" name="id" value={s.id} />
-                <button className="btn" type="submit">אישור</button>
+                <SubmitButton pendingText="מאשר...">אישור</SubmitButton>
               </form>
-              <form action={mergeSchools}>
+              <ConfirmDelete label="מיזוג לבית ספר אחר" warning="כל המורים של בית הספר הזה יעברו לבית הספר שייבחר. אי אפשר לבטל מיזוג."><form action={mergeSchools}>
                 <input type="hidden" name="from" value={s.id} />
                 <label>
                   מיזוג אל
-                  <select name="into" defaultValue="">
+                  <select name="into" defaultValue="" required>
                     <option value="" disabled>בחירת בית ספר</option>
                     {schools.filter((o) => o.id !== s.id).map((o) => (
                       <option key={o.id} value={o.id}>{o.name}{o.city ? `, ${o.city}` : ""}</option>
                     ))}
                   </select>
                 </label>
-                <button className="btn secondary" type="submit">מיזוג</button>
-              </form>
+                <SubmitButton className="btn danger-solid" pendingText="ממזג...">כן, למזג</SubmitButton>
+              </form></ConfirmDelete>
             </>
           )}
         </div>

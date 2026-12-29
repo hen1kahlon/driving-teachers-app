@@ -76,6 +76,10 @@ describe("more situations", () => {
       stages.forEach(([at], i) => expect(at, id).toBeLessThan((stages[i + 1]?.[0] ?? SCENE_SECONDS[id]) - 0.4));
     }
   });
+  it("things that only a motorcycle has show the motorcycle, and the rest stays with the car", () => {
+    const said: [string, SceneId][] = [["חובשים קסדה לפני הכול", "m_protection"], ["רכיבה בשמיניות", "m_eight"], ["בהילוך ראשון משחררים לאט", "m_first_gear"], ["כשמרכיבים נוסע", "m_pillion"], ["מסלול מפותל", "m_slalom"], ["כביש מפותל", "mountain"], ["פונים ימינה", "turn_right"]];
+    for (const [text, id] of said) expect(idOf(text), text).toBe(id);
+  });
   it("other uses of the same words show nothing", () => {
     for (const x of ["החניה מלאה", "מרחק הליכה מהבית", "אור יום"]) expect(idOf(x)).toBeUndefined();
   });

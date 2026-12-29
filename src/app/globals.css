@@ -91,6 +91,9 @@ details.card { padding: 4px 16px; }
 .board-blink.lamp { animation-duration: 1s; }
 .board-defs { position: absolute; width: 0; height: 0; }
 .board-play { width: 100%; margin: 0 0 6px; }
+.board-go .board-play { width: auto; flex: 1; font-size: 1rem; color: #fff; background: var(--primary); }
+.board-go .board-play.secondary { flex: none; color: var(--primary); background: #fff; padding: 4px 14px; }
+.board-why { margin: 0 0 6px; font-size: 0.92rem; }
 .board-hint { margin: 0 0 6px; font-size: 0.9rem; }
 .board-tools { margin-top: 8px; }
 .board-tools .tabs { margin: 8px 0; gap: 6px; }
@@ -102,6 +105,8 @@ details.card { padding: 4px 16px; }
 .board-row button:disabled { opacity: 0.45; cursor: default; }
 .board-row button.danger { color: var(--danger); }
 .board-row button[aria-pressed="true"], .board-shelf button[aria-pressed="true"] { border-color: var(--primary); background: var(--soft); box-shadow: 0 0 0 1px var(--primary); }
+.board-groups { margin-bottom: 8px; }
+.board-groups button { padding: 4px 2px; font-size: 0.86rem; }
 .board-looks { flex-wrap: wrap; }
 .board-looks button { flex: 1 0 auto; padding: 4px 8px; }
 .board-color span { display: block; width: 26px; height: 26px; margin: auto; border-radius: 50%; border: 1px solid #0004; }

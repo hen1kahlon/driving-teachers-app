@@ -2,14 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { post as send } from "@/lib/post";
 import { LIMIT_ERRORS } from "@/lib/plans/rules";
 import { PLATFORM_HE, type Platform } from "@/lib/social/platforms";
 
 type Account = { id: string; platform: Platform; display_name: string };
 
+const NO_ANSWER = "לא הגיעה תשובה, אולי בגלל הקליטה. כדאי לרענן את הדף ולבדוק אם הפעולה נשמרה, ורק אז לנסות שוב.";
+
 async function post(path: string, body: unknown): Promise<string | null> {
-  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  if (!res) return "אין חיבור לרשת. כדאי לבדוק את הקליטה ולנסות שוב.";
+  const res = await send(path, body);
+  if (!res) return NO_ANSWER;
   if (res.ok) return null;
   const j = (await res.json().catch(() => null)) as { error?: string } | null;
   return (j?.error && LIMIT_ERRORS[j.error]) || (j?.error === "consent_required" && "צריך לאשר שיש הסכמה לפרסום של כל מי שמופיע בסרטון.") || "לא הצלחנו לתזמן. כדאי לבדוק שנבחרה רשת ושהשעה עתידית.";
@@ -59,7 +62,7 @@ export function CancelPost({ id }: { id: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <>
-      <button className="btn secondary" onClick={async () => { setFailed((await post("/videos/unschedule", { id })) !== null); router.refresh(); }}>ביטול</button>
+      <button className="btn secondary" onClick={async () => { const err = await post("/videos/unschedule", { id }); setFailed(err !== null); if (err !== NO_ANSWER) router.refresh(); }}>ביטול</button>
       {failed && <p className="error" role="alert">הביטול לא הצליח. אולי הפרסום כבר התחיל. כדאי לבדוק את המצב כאן שוב.</p>}
     </>
   );
@@ -71,19 +74,20 @@ export function ResolvePost({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [ref, setRef] = useState("");
   const [failed, setFailed] = useState(false);
-  async function send(outcome: "published" | "not_published") {
+  async function mark(outcome: "published" | "not_published") {
     setBusy(true);
-    setFailed((await post("/videos/resolve", { id, outcome, ref })) !== null);
+    const err = await post("/videos/resolve", { id, outcome, ref });
+    setFailed(err !== null);
     setBusy(false);
-    router.refresh();
+    if (err !== NO_ANSWER) router.refresh();
   }
   return (
     <div>
       <p className="warn">הפרסום נתקע ולא ידוע אם הפוסט עלה. צריך לבדוק ברשת עצמה, ואז לסמן מה ראית. לא נפרסם אותו שוב לבד, כדי שלא יהיה כפול.</p>
       <input placeholder="קישור לפוסט (לא חובה, אם הוא עלה)" value={ref} maxLength={300} onChange={(e) => setRef(e.target.value)} />
       <div className="row">
-        <button className="btn secondary" disabled={busy} onClick={() => send("published")}>הפוסט עלה</button>
-        <button className="btn secondary" disabled={busy} onClick={() => send("not_published")}>הפוסט לא עלה</button>
+        <button className="btn secondary" disabled={busy} onClick={() => mark("published")}>הפוסט עלה</button>
+        <button className="btn secondary" disabled={busy} onClick={() => mark("not_published")}>הפוסט לא עלה</button>
       </div>
       {failed && <p className="error" role="alert">הסימון לא נשמר. אפשר לנסות שוב.</p>}
     </div>

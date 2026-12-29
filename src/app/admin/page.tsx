@@ -1,3 +1,5 @@
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { SubmitButton } from "@/components/SubmitButton";
 import { TestBanner } from "@/components/TestBanner";
 import { SCOPE_HE, type Scope } from "@/lib/support/grant";
 import { createClient } from "@/lib/supabase/server";
@@ -89,7 +91,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           הקוד שהמורה מסר
           <input name="code" inputMode="numeric" autoComplete="off" placeholder="0000 0000" style={{ direction: "ltr" }} />
         </label>
-        <button className="btn" type="submit">פתיחת גישה</button>
+        <SubmitButton pendingText="בודק...">פתיחת גישה</SubmitButton>
       </form>
 
       {(grants.data ?? []).length > 0 && (
@@ -135,13 +137,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 סוף ניסיון
                 <input type="date" name="trial_ends" />
               </label>
-              <button className="btn secondary" type="submit">עדכון מנוי</button>
+              <SubmitButton className="btn secondary" pendingText="מעדכן...">עדכון מנוי</SubmitButton>
             </form>
-            <form action={setSuspended}>
-              <input type="hidden" name="id" value={t.user_id} />
-              <input type="hidden" name="suspended" value={suspended ? "0" : "1"} />
-              <button className="btn secondary" type="submit">{suspended ? "הפעלת החשבון מחדש" : "השהיית החשבון"}</button>
-            </form>
+            {suspended ? (
+              <form action={setSuspended}>
+                <input type="hidden" name="id" value={t.user_id} />
+                <input type="hidden" name="suspended" value="0" />
+                <SubmitButton className="btn secondary" pendingText="מפעיל...">הפעלת החשבון מחדש</SubmitButton>
+              </form>
+            ) : (
+              <ConfirmDelete label="השהיית החשבון" warning="המורה לא יוכל להיכנס לאפליקציה עד שהחשבון יופעל מחדש. שום מידע לא נמחק.">
+                <form action={setSuspended}>
+                  <input type="hidden" name="id" value={t.user_id} />
+                  <input type="hidden" name="suspended" value="1" />
+                  <SubmitButton className="btn danger-solid" pendingText="משהה...">כן, להשהות</SubmitButton>
+                </form>
+              </ConfirmDelete>
+            )}
           </div>
         );
       })}

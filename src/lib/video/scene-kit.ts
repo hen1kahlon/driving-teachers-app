@@ -14,8 +14,18 @@ export const brake = (t: number, end: number) => 1 - (1 - clamp(t / end)) ** 2;
 /** 1 between a and b, with a short fade on both sides. */
 export const during = (t: number, a: number, b: number) => step(t, a, a + 0.2) - step(t, b, b + 0.2);
 
+/** In the lessons for a motorcycle the same situations are drawn with a motorcycle in place of our own car. */
+export type Ride = { own: string; dx: number; draw: (ctx: SKRSContext2D, x: number, y: number, rot: number, on: { blinkLeft?: boolean; blinkRight?: boolean; braking?: boolean }) => void };
+let ride: Ride | null = null;
+export const riding = () => ride !== null;
+export function withRide(next: Ride, draw: () => void) {
+  ride = next;
+  try { draw(); } finally { ride = null; }
+}
+
 /** A car seen from above. Rotation 0 drives up. */
 export function car(ctx: SKRSContext2D, x: number, y: number, rot: number, color: string, on: { blinkLeft?: boolean; blinkRight?: boolean; braking?: boolean; reversing?: boolean } = {}) {
+  if (ride && color === ride.own) return ride.draw(ctx, x + ride.dx * Math.cos(rot), y + ride.dx * Math.sin(rot), rot, on);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -216,3 +226,35 @@ export function gauge(ctx: SKRSContext2D, x: number, y: number, r: number, speed
 /** Official sign pictures that are part of a scene. */
 export type SceneSign = "stop" | "yield" | "speed_50";
 export type SceneSigns = Partial<Record<SceneSign, Image>>;
+
+export function box(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number, fill: string) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+}
+export function disc(ctx: SKRSContext2D, x: number, y: number, r: number, fill: string) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+export function line(ctx: SKRSContext2D, points: [number, number][], width: number, color: string) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+}
+/** A yellow frame around what is being spoken about. */
+export function focus(ctx: SKRSContext2D, t: number, x: number, y: number, w: number, h: number) {
+  const grow = 3 * Math.sin(t * 6);
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2 - grow, y - h / 2 - grow, w + 2 * grow, h + 2 * grow, 22);
+  ctx.stroke();
+}

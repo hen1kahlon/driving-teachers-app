@@ -3,7 +3,12 @@
 import type { Word } from "./words";
 
 export type SignId = "stop" | "yield" | "no_entry" | "crosswalk" | `speed_${number}`;
-export type SceneId = "crosswalk" | "intersection" | "stop" | "priority_signs" | "lane_change" | "roundabout" | "parallel_parking" | "traffic_light" | "distance"
+/** The goals of the student card for a motorcycle, in its order (lessons.ts). */
+export type MotoId = "m_protection" | "m_dashboard" | "m_check" | "m_sit" | "m_stand" | "m_start" | "m_first_gear" | "m_park" | "m_clutch" | "m_target_stop" | "m_turns" | "m_stop_in_turn" | "m_swerve" | "m_slalom" | "m_eight" | "m_pillion" | "m_slopes" | "m_gears_stop"
+  | "m_looking" | "m_keep_right" | "m_lane_change" | "m_stop_side" | "m_junction_approach" | "m_turn_right" | "m_turn_left" | "m_u_turn"
+  | "m_speed" | "m_distance" | "m_being_overtaken" | "m_overtaking" | "m_give_way_road" | "m_intersection" | "m_priority_signs" | "m_traffic_light" | "m_crosswalk"
+  | "m_highway" | "m_skid" | "m_sudden_danger" | "m_shoulder" | "m_mountain" | "m_emergency_vehicle" | "m_railway" | "m_night";
+export type SceneId = MotoId | "crosswalk" | "intersection" | "stop" | "priority_signs" | "lane_change" | "roundabout" | "parallel_parking" | "traffic_light" | "distance"
   | "looking" | "keep_right" | "stop_side" | "junction_approach" | "turn_right" | "turn_left" | "u_turn" | "reverse_stop" | "reverse_turn" | "reverse_bay" | "leave_blocked"
   | "enter_exit" | "controls" | "safety_systems" | "dashboard" | "seating" | "engine_start" | "move_off" | "slow_stop" | "secure_car" | "steer_straight" | "steer_turn" | "manual_gear" | "creep" | "target_stop" | "downhill_start" | "no_handbrake_start" | "uphill_start" | "reverse_straight"
   | "speed" | "being_overtaken" | "overtaking" | "give_way_road" | "curb_marks" | "highway" | "sudden_danger" | "shoulder" | "shoulder_emergency" | "mountain" | "skid" | "emergency_vehicle" | "railway" | "night";
@@ -16,6 +21,10 @@ export const SCENE_SECONDS: Record<SceneId, number> = {
   looking: 6.8, keep_right: 4.8, stop_side: 8.2, junction_approach: 5.4, turn_right: 5.6, turn_left: 5.5, u_turn: 6.2, reverse_stop: 5, reverse_turn: 5.8, reverse_bay: 6.6, leave_blocked: 5.7,
   enter_exit: 7, controls: 6.6, safety_systems: 6.6, dashboard: 6.6, seating: 7.8, engine_start: 6.2, move_off: 7.2, slow_stop: 6.4, secure_car: 6, steer_straight: 5.6, steer_turn: 5.2, manual_gear: 6.8, creep: 5.8, target_stop: 4.8, downhill_start: 6.8, no_handbrake_start: 5.4, uphill_start: 6.8, reverse_straight: 5.2,
   speed: 6.6, being_overtaken: 5.4, overtaking: 6.8, give_way_road: 5.9, curb_marks: 7.6, highway: 6.8, sudden_danger: 5.2, shoulder: 6.7, shoulder_emergency: 6.8, mountain: 5.8, skid: 6.2, emergency_vehicle: 6.8, railway: 6.6, night: 6.8,
+  m_protection: 8.5, m_dashboard: 7, m_check: 8, m_sit: 7, m_stand: 8, m_start: 7, m_first_gear: 9, m_park: 8.6, m_clutch: 7.6, m_target_stop: 5.6, m_turns: 7, m_stop_in_turn: 7, m_swerve: 7.4, m_slalom: 6.8, m_eight: 7.6, m_pillion: 8.4, m_slopes: 8.4, m_gears_stop: 8,
+  m_looking: 7.2, m_keep_right: 4.8, m_lane_change: 7, m_stop_side: 8.2, m_junction_approach: 5.4, m_turn_right: 5.6, m_turn_left: 5.5, m_u_turn: 6.2,
+  m_speed: 6.6, m_distance: 7.6, m_being_overtaken: 5.4, m_overtaking: 6.8, m_give_way_road: 5.9, m_intersection: 4, m_priority_signs: 9.8, m_traffic_light: 6, m_crosswalk: 5.2,
+  m_highway: 6.8, m_skid: 7.2, m_sudden_danger: 5.2, m_shoulder: 6.7, m_mountain: 5.8, m_emergency_vehicle: 6.8, m_railway: 6.6, m_night: 6.8,
 };
 export const MAX_VISUALS = 6;
 export const SPEEDS = [30, 40, 50, 60, 70, 80, 90, 100, 110];
@@ -35,6 +44,17 @@ const scene = (id: SceneId, ...phrases: string[][]): Rule[] => phrases.map((phra
 const TURN = ["פונים", "לפנות", "פנייה", "פניה", "פניות"];
 
 const RULES: Rule[] = [
+  // Things that only a motorcycle has. Everything else keeps the animation of the car.
+  ...scene("m_protection", ["קסדה"], ["מיגון", "הרוכב"], ["ציוד", "מגן"]),
+  ...scene("m_sit", ["אחיזת", "הכידון"], ["תנוחת", "רכיבה"]),
+  ...scene("m_stand", ["רגלית", "הצד"], ["רגלית", "צד"], ["רגלית", "אמצעית"]),
+  ...scene("m_first_gear", ["הילוך", "ראשון"]),
+  ...scene("m_clutch", ["בעזרת", "המצמד"], ["עבודה", "עם", "מצמד"], ["עבודת", "מצמד"]),
+  ...scene("m_swerve", ["התחמקות", "ממכשול"], ["רכיבה", "ביד", "אחת"]),
+  ...scene("m_slalom", ["מסלול", "מפותל"], ["סלאלום"]),
+  ...scene("m_eight", ["שמיניות"], ["שמינייה"]),
+  ...scene("m_pillion", ["מרכיבים", "נוסע"], ["להרכיב", "נוסע"], ["הרכבת", "נוסע"]),
+
   // The goals of the student card (lessons.ts). First, because they are longer than the general phrases below.
   ...scene("intersection", ["מתן", "זכות", "קדימה", "בצומת", "שאינו"]),
   ...scene("traffic_light", ["מתן", "זכות", "קדימה", "בצומת", "מרומזר"]),

@@ -1,22 +1,27 @@
 // Makes, for every goal of the student card, one picture with its stages, and one video of all of them.
 // npm run lessons -- <folder> [stage]      for example: npm run lessons -- private/lessons ב
-// npm run lessons:site                     the small films of the lessons screen. Run it again after a change in an animation.
+// npm run lessons -- <folder> moto         the same for the motorcycle
+// npm run lessons:site                     the small films of the lessons screen, with the explanation spoken. Run it again after a change in an
+//                                          animation. After a change in the words: first npm run lessons:voice
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
-import { FILMS, LESSONS, STAGES_OF_CARD, type Lesson } from "../src/lib/video/lessons";
+import { CARDS, FILMS, placeOf, vehicleOf, type Lesson } from "../src/lib/video/lessons";
+import { NARRATION, pace } from "../src/lib/video/narration";
 import { drawScene, SCENE_SIZE, SCENE_STAGES } from "../src/lib/video/scenes";
 import type { SceneSigns } from "../src/lib/video/scene-kit";
 import { SCENE_SECONDS, type SceneId } from "../src/lib/video/visuals";
 import { sceneSigns } from "./visuals";
+import { joinWav, readVoice } from "./voice";
 
 /** Pictures of a stage taken at a chosen second, where the usual moment misses the point. Scene, then stage number from 0. */
 const MOMENTS: Partial<Record<SceneId, Record<number, number>>> = {
   enter_exit: { 1: 2.35 }, move_off: { 2: 3.9 }, sudden_danger: { 2: 3.3 }, emergency_vehicle: { 2: 3.55 }, railway: { 1: 3.1 }, mountain: { 2: 4.4 },
 };
 const W = 1080, BACK = "#1e3a5f";
-const place = (l: Lesson) => `שלב ${l.stage}: ${STAGES_OF_CARD[l.stage as keyof typeof STAGES_OF_CARD]} · פרק ${l.chapter} · משימה ${l.n}`;
+const place = (l: Lesson) => placeOf(l.scene.startsWith("m_") ? "moto" : "car", l);
 
 function text(ctx: SKRSContext2D, words: string, x: number, y: number, size: number, color = "#fff", width = W - 80) {
   ctx.direction = "rtl";
@@ -51,8 +56,8 @@ function picture(l: Lesson, signs: SceneSigns): Buffer {
 const FPS = 30;
 
 /** Opens a film file and returns how to add a frame and how to finish. */
-function filmFile(w: number, h: number, to: string, quality: string[]) {
-  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${w}x${h}`, "-r", String(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", ...quality, "-movflags", "+faststart", to], { stdio: ["pipe", "ignore", "inherit"] });
+function filmFile(w: number, h: number, to: string, quality: string[], sound?: string) {
+  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${w}x${h}`, "-r", String(FPS), "-i", "-", ...(sound ? ["-i", sound, "-af", "loudnorm=I=-17:TP=-1.5", "-ar", "44100", "-c:a", "aac", "-b:a", "64k"] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", ...quality, "-movflags", "+faststart", to], { stdio: ["pipe", "ignore", "inherit"] });
   const done = new Promise<void>((res, rej) => { ff.on("error", rej); ff.on("close", (c) => (c === 0 ? res() : rej(new Error("film_failed")))); });
   done.catch(() => undefined);
   ff.stdin.on("error", () => {});
@@ -68,21 +73,26 @@ function filmFile(w: number, h: number, to: string, quality: string[]) {
   };
 }
 
-/** One film for one goal, for the lessons screen: only the animation, on the white of the card. */
+/** One film for one goal, for the lessons screen: only the animation, on the white of the card, as slow as the spoken explanation needs. */
 async function siteFilm(l: Pick<Lesson, "scene">, signs: SceneSigns, dir: string) {
-  const size = 720, out = filmFile(size, size, join(dir, `${l.scene}.mp4`), ["-preset", "slow", "-crf", "26"]);
+  const spoken = await Promise.all(NARRATION[l.scene].map(readVoice));
+  const time = pace(SCENE_STAGES[l.scene], SCENE_SECONDS[l.scene], spoken.map((s) => s.samples.length / s.rate));
+  const sound = join(tmpdir(), `lesson-${process.pid}-${l.scene}.wav`);
+  await writeFile(sound, joinWav(spoken, time.starts, time.total));
+  const size = 720, out = filmFile(size, size, join(dir, `${l.scene}.mp4`), ["-preset", "slow", "-crf", "26"], sound);
   const canvas = createCanvas(size, size), ctx = canvas.getContext("2d");
   const one = createCanvas(size, size), big = one.getContext("2d");
   big.scale(size / SCENE_SIZE, size / SCENE_SIZE);
-  for (let f = 0; f < SCENE_SECONDS[l.scene] * FPS; f++) {
+  for (let f = 0; f < time.total * FPS; f++) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, size, size);
     // No fading: the first frame is what a phone shows before the film plays.
-    drawScene(big, l.scene, Math.max(f / FPS, 0.35), Infinity, signs);
+    drawScene(big, l.scene, Math.max(time.sceneTime(f / FPS), 0.35), Infinity, signs);
     ctx.drawImage(one, 0, 0);
     await out.add(ctx);
   }
   await out.end();
+  await rm(sound, { force: true });
 }
 
 async function film(lessons: Lesson[], signs: SceneSigns, to: string) {
@@ -106,19 +116,20 @@ async function film(lessons: Lesson[], signs: SceneSigns, to: string) {
 }
 
 async function main() {
-  const [dir, stage] = process.argv.slice(2).filter((a) => a !== "--site");
+  const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7); // one film, to hear a voice or to see a change
+  const [dir, stage] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   if (!dir) throw new Error("npm run lessons -- <folder> [stage]");
   GlobalFonts.loadFontsFromDir(process.env.FONTS_DIR || "./worker/fonts");
-  const ready = LESSONS.filter((l) => !stage || l.stage === stage);
+  const vehicle = vehicleOf(stage), ready = CARDS[vehicle].lessons.filter((l) => !stage || vehicle === "moto" || l.stage === stage);
   const signs = await sceneSigns(FILMS.map((l) => l.scene));
   await mkdir(dir, { recursive: true });
   if (process.argv.includes("--site")) {
-    const left = [...FILMS];
-    await Promise.all([1, 2, 3].map(async () => { for (let l = left.shift(); l; l = left.shift()) await siteFilm(l, signs, dir); }));
-    console.log(`${FILMS.length} films`);
+    const left = FILMS.filter((l) => !only || l.scene === only), count = left.length;
+    await Promise.all(Array.from({ length: Math.max(3, availableParallelism() >> 2) }, async () => { for (let l = left.shift(); l; l = left.shift()) await siteFilm(l, signs, dir); }));
+    console.log(`${count} films`);
     return;
   }
-  for (const l of ready) await writeFile(join(dir, `${l.stage}-${l.chapter}-${l.n} ${l.title.replace(/[\\/:*?"<>|]/g, "")}.png`), picture(l, signs));
+  for (const l of ready) await writeFile(join(dir, `${[l.stage, l.chapter, l.n].filter(Boolean).join("-")} ${l.title.replace(/[\\/:*?"<>|]/g, "")}.png`), picture(l, signs));
   await film(ready, signs, join(dir, `animations${stage ? `-${stage}` : ""}.mp4`));
   console.log(`${ready.length} goals`);
 }
