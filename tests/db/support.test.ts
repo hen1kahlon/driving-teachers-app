@@ -70,7 +70,7 @@ describe("support grants", () => {
     expect(first.data).toHaveLength(1);
     const exp = new Date(first.data[0].access_expires_at).getTime() - Date.now();
     expect(exp).toBeGreaterThan(25 * 60 * 1000);
-    expect(exp).toBeLessThanOrEqual(30 * 60 * 1000);
+    expect(exp).toBeLessThanOrEqual(30 * 60 * 1000 + 2000); // the clocks of the database and of this computer are not the same
     const second = await service().rpc("redeem_support_grant", { p_hash: HASH, p_admin: admin });
     expect(second.data).toEqual([]);
   });

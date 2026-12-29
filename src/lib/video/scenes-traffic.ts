@@ -1,6 +1,6 @@
 // Animations for stages C and D of the student card, "traffic" and "tasks": speed, overtaking, shoulders, danger, night.
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import { blink, BLUE, brake, car, clamp, dashes, during, gaze, gauge, GREY, leave, lerp, LINE, person, road, ROAD, route, S, type SceneSigns, step, street, thickRoad } from "./scene-kit";
+import { blink, BLUE, brake, car, clamp, dashes, during, gaze, gauge, GREY, leave, lerp, LINE, person, riding, road, ROAD, route, S, type SceneSigns, step, street, thickRoad } from "./scene-kit";
 
 type Draw = (ctx: SKRSContext2D, t: number, signs: SceneSigns) => void;
 
@@ -138,7 +138,7 @@ export const TRAFFIC_SCENES = {
     ctx.scale(-1, 1);
     person(ctx, 0, 0, t < 1.6 ? t * 10 : 0);
     ctx.restore();
-    if (t > 1.2) for (const x of [264, 294]) rect(ctx, x, y + 36, 6, Math.min(80, (t - 1.2) * 90), "rgba(17,24,39,.55)"); // tyre marks
+    if (t > 1.2) for (const x of riding() ? [279] : [264, 294]) rect(ctx, x, y + 36, 6, Math.min(80, (t - 1.2) * 90), "rgba(17,24,39,.55)"); // tyre marks
     gaze(ctx, 282, y - 20, -70, -20, 170, during(t, 3.1, 3.8));
     gaze(ctx, 282, y - 20, 20, 70, 170, during(t, 4, 4.7));
     car(ctx, 282, y, 0, BLUE, { braking: t > 1.1 });

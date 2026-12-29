@@ -3,6 +3,14 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
+const PAGE_WAIT_MS = 25_000;
+/** A page that waits for the database ends with an error and a "try again" button, and not with an endless wait. Files have no limit here. */
+const limited: typeof fetch = (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  if (init?.signal || !url.includes("/rest/v1/")) return fetch(input, init);
+  return fetch(input, { ...init, signal: AbortSignal.timeout(PAGE_WAIT_MS) });
+};
+
 /** Client acting as the signed-in user. Row Level Security applies. */
 export async function createClient() {
   const cookieStore = await cookies();
@@ -10,6 +18,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      global: { fetch: limited },
       cookies: {
         getAll() {
           return cookieStore.getAll();

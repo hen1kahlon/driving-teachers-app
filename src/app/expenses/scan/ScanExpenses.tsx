@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { FILE_WAIT_MS, post } from "@/lib/post";
 import { EXPENSE_UPLOAD_ERRORS } from "@/lib/expenses/messages";
 import { FULL_FRAME, detectQuad, enhance, flatSize, toGray, validQuad, warpGray, type Gray, type Quad } from "@/lib/scan/geometry";
 
@@ -141,7 +142,8 @@ export function ScanExpenses({ months, initialMonth }: { months: { value: string
       body.append("file", await fileToSend(shot));
       body.append("corners", JSON.stringify(corners));
       body.append("month", month);
-      const res = await fetch("/expenses/scan/upload", { method: "POST", body });
+      const res = await post("/expenses/scan/upload", body, FILE_WAIT_MS);
+      if (!res) throw new Error("no_answer");
       const reply = await res.json().catch(() => ({ error: "failed" }));
       if (!res.ok) {
         setNote({ ok: false, text: EXPENSE_UPLOAD_ERRORS[reply.error] ?? EXPENSE_UPLOAD_ERRORS.failed });

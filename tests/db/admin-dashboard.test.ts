@@ -41,6 +41,24 @@ describe("admin_dashboard", () => {
     expect(d.teachers.total).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(d)).not.toContain("@");
   });
+  it("a price can be set and cleared again, and a teacher can do neither", async () => {
+    const price = async () => (await svc.from("app_settings").select("value").eq("key", "monthly_price").single()).data!.value;
+    const before = await price();
+    const set = (c: typeof admin.client, v: unknown) => c.rpc("admin_set_setting", { p_key: "monthly_price", p_value: v });
+    try {
+      expect((await set(admin.client, 49)).error).toBeNull();
+      expect(await price()).toBe(49);
+      expect((await set(teacher.client, null)).error).not.toBeNull();
+      expect((await teacher.client.rpc("admin_set_setting_checked", { p_key: "monthly_price", p_value: 1 })).error).not.toBeNull();
+      expect((await set(admin.client, -1)).error).not.toBeNull();
+      expect(await price()).toBe(49);
+      expect((await set(admin.client, null)).error).toBeNull();
+      expect(await price()).toBeNull();
+      for (const key of ["app_name", "trial_days"]) expect((await admin.client.rpc("admin_set_setting", { p_key: key, p_value: null })).error, key).not.toBeNull();
+    } finally {
+      await set(admin.client, before);
+    }
+  });
   it("open launch gates are listed by title", async () => {
     const d = await get();
     expect((d.attention.gates_open as string[]).length).toBeGreaterThanOrEqual(1);

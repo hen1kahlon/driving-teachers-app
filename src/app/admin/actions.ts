@@ -2,6 +2,7 @@
 
 import { israelToday } from "@/lib/accountant/period";
 import { runSupportMails } from "@/lib/support/mail";
+import { readSettings, SETTING_KEYS } from "@/lib/settings-form";
 import { redirect } from "next/navigation";
 import { normalizeCode } from "@/lib/support/grant";
 import { audit, currentAdmin, hashWithServerKey } from "@/lib/support/service";
@@ -101,19 +102,18 @@ export async function setSubscription(formData: FormData) {
   redirect("/admin?saved=1");
 }
 
-const SETTING_KEYS = ["app_name", "monthly_price", "trial_days", "default_report_period_months"] as const;
-
 export async function saveSettings(formData: FormData) {
   const db = await adminDb();
+  // All the values are checked before the first one is saved, so a mistake in one does not leave half of them changed.
+  const values = readSettings((key) => String(formData.get(key) ?? ""));
+  if (!values) redirect("/admin/settings?error=input");
+  const { data: now, error: readErr } = await db.from("app_settings").select("key, value").in("key", [...SETTING_KEYS]);
+  if (readErr) redirect("/admin/settings?error=failed");
+  const old = new Map(now.map((r) => [r.key, r.value]));
   for (const key of SETTING_KEYS) {
-    const raw = String(formData.get(key) ?? "").trim();
-    let value: unknown;
-    if (key === "app_name") value = raw;
-    else if (key === "monthly_price") value = raw === "" ? null : Number(raw);
-    else value = Number(raw);
-    if (typeof value === "number" && !Number.isFinite(value)) redirect("/admin/settings?error=input");
-    const { error } = await db.rpc("admin_set_setting", { p_key: key, p_value: value });
-    if (error) redirect("/admin/settings?error=input");
+    if ((old.get(key) ?? null) === values[key]) continue; // the log shows only what really changed
+    const { error } = await db.rpc("admin_set_setting", { p_key: key, p_value: values[key] });
+    if (error) redirect("/admin/settings?error=failed");
   }
   revalidatePath("/", "layout");
   redirect("/admin/settings?saved=1");

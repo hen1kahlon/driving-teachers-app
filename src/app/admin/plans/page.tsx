@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/SubmitButton";
 import { TestBanner } from "@/components/TestBanner";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "../guard";
@@ -37,7 +38,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           <label>פרסומים בחודש<input name="posts" inputMode="numeric" defaultValue={p?.posts ?? 0} required /></label>
           <label>סדר תצוגה<input name="sort" inputMode="numeric" defaultValue={p?.sort ?? 10} required /></label>
           <label><input type="checkbox" name="active" value="1" defaultChecked={p?.active ?? true} /> פעילה</label>
-          <button className="btn" type="submit">שמירה</button>
+          <SubmitButton pendingText="שומר...">שמירה</SubmitButton>
         </form>
       ))}
       <h2>שיוך מורה לחבילה</h2>
@@ -52,7 +53,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         <label>חבילה
           <select name="plan" required>{list.map((p) => <option key={p.id} value={p.id}>{p.name_he}</option>)}</select>
         </label>
-        <button className="btn" type="submit">שיוך</button>
+        <SubmitButton pendingText="משייך...">שיוך</SubmitButton>
       </form>
       <Link className="btn secondary" href="/admin">חזרה</Link>
     </main>

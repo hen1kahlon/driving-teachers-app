@@ -29,7 +29,7 @@ export async function sceneSigns(scenes: SceneId[]): Promise<SceneSigns> {
 
 async function sceneClip(id: SceneId, seconds: number, to: string, signs: SceneSigns) {
   const fps = 30, frames = Math.round(seconds * fps);
-  const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "qtrle", "-pix_fmt", "argb", to]);
+  const ff = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${SCENE_SIZE}x${SCENE_SIZE}`, "-r", String(fps), "-i", "-", "-c:v", "qtrle", "-pix_fmt", "argb", to], { timeout: 10 * 60_000, killSignal: "SIGKILL" });
   const done = new Promise<void>((res, rej) => {
     ff.on("error", () => rej(new Error("scene_failed")));
     ff.on("close", (c) => (c === 0 ? res() : rej(new Error("scene_failed"))));

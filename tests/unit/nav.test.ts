@@ -9,7 +9,7 @@ const pages = readdirSync(app, { recursive: true })
   .map((f) => String(f).replaceAll("\\", "/"))
   .filter((f) => path.basename(f) === "page.tsx")
   .map((f) => (f === "page.tsx" ? "/" : `/${path.dirname(f)}`));
-const NO_BAR = /^\/$|^\/(admin|login|onboarding|suspended|privacy|terms|l)(\/|$)/;
+const NO_BAR = /^\/$|^\/(accept|admin|login|onboarding|suspended|privacy|terms|l)(\/|$)/;
 
 describe("the bottom bar", () => {
   it("shows on every screen of a teacher, and on no other", () => {

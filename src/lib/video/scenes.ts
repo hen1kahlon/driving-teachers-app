@@ -1,11 +1,13 @@
 // Top-view situation animations drawn frame by frame, on a transparent canvas with round corners.
 // Each one lasts SCENE_SECONDS[id] (visuals.ts), and the times below are seconds from its start.
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import { blink, BLUE, brake, car, caption, clamp, crossroads, dashes, during, ease, gaze, GRASS, GREY, lerp, LINE, person, RED, ROAD, route, S, type SceneSign, type SceneSigns, step } from "./scene-kit";
+import { blink, BLUE, brake, car, caption, clamp, crossroads, dashes, during, ease, gaze, GRASS, GREY, lerp, LINE, person, RED, ROAD, route, S, type SceneSign, type SceneSigns, step, withRide } from "./scene-kit";
 import { CABIN_SCENES, CABIN_STAGES } from "./scenes-cabin";
+import { MOTO_SCENES, MOTO_STAGES, SAME_ROAD } from "./scenes-moto";
 import { ROAD_SCENES } from "./scenes-road";
 import { TRAFFIC_SCENES, TRAFFIC_STAGES, travel } from "./scenes-traffic";
-import type { SceneId } from "./visuals";
+import { motorcycle } from "./bike-kit";
+import type { MotoId, SceneId } from "./visuals";
 
 /** The drawing is planned on 480x480 and enlarged to this size in the video. */
 export const SCENE_SIZE = 540;
@@ -29,20 +31,20 @@ function parkingPlace(p: number) {
 }
 
 /** The signs that each scene needs. */
-export const SCENE_SIGN: Partial<Record<SceneId, SceneSign[]>> = { stop: ["stop"], priority_signs: ["yield", "stop"], roundabout: ["yield"], speed: ["speed_50"] };
+export const SCENE_SIGN: Partial<Record<SceneId, SceneSign[]>> = { stop: ["stop"], priority_signs: ["yield", "stop"], roundabout: ["yield"], speed: ["speed_50"], m_priority_signs: ["yield", "stop"], m_speed: ["speed_50"] };
 
 /** In "priority_signs" the give way sign is first, and from here on it is the same as "stop". */
 const STOP_FROM = 4.6;
 
 /** What is written at the bottom of each animation, and from which second. */
-export const SCENE_STAGES: Record<SceneId, [number, string][]> = {
+const CAR_STAGES: Record<Exclude<SceneId, MotoId>, [number, string][]> = {
   ...CABIN_STAGES,
   ...TRAFFIC_STAGES,
   stop: [[0, "מאטים לפני הקו"], [1.5, "עצירה מלאה"], [3.9, "פנוי? ממשיכים"]],
   priority_signs: [[0, "תן זכות קדימה: מאטים"], [1.5, "יש רכב? נותנים לו לעבור"], [3.1, "פנוי? ממשיכים בלי לעצור"], [STOP_FROM, "עצור: עוצרים תמיד"], [STOP_FROM + 3.9, "פנוי? ממשיכים"]],
   lane_change: [[0, "לפני שמחליפים נתיב"], [1.1, "מסתכלים במראה"], [2.4, "מאותתים"], [3.4, "בודקים שטח מת"], [5.4, "פנוי? עוברים"]],
   crosswalk: [[0, "מאטים מראש"], [1.6, "נותנים זכות קדימה"], [4.0, "המעבר פנוי, ממשיכים"]],
-  roundabout: [[0, "מאטים לפני הכיכר"], [1.3, "נותנים זכות למי שבכיכר"], [2.9, "פנוי? נכנסים לכיכר"], [4.2, "מאותתים ימינה ויוצאים"]],
+  roundabout: [[0, "מאטים לפני מעגל התנועה"], [1.3, "נותנים זכות למי שבמעגל התנועה"], [2.9, "פנוי? נכנסים למעגל התנועה"], [4.2, "מאותתים ימינה ויוצאים"]],
   parallel_parking: [[0, "נעצרים ליד הרכב הקדמי"], [1.7, "בודקים שהדרך פנויה"], [2.3, "הגה ימינה ולאט לאחור"], [4.0, "הגה שמאלה"], [5.9, "ישרים וקרובים למדרכה"]],
   traffic_light: [[0, "אדום: עוצרים לפני הקו"], [2.5, "אדום וצהוב: עוד לא נוסעים"], [3.4, "ירוק: בודקים שפנוי"], [4.7, "ורק אז נוסעים"]],
   distance: [[0, "קרוב מדי"], [1.3, "מגדילים את המרחק"], [3.1, "סופרים שתי שניות"], [5.6, "בלם? יש זמן לעצור"]],
@@ -60,7 +62,12 @@ export const SCENE_STAGES: Record<SceneId, [number, string][]> = {
   leave_blocked: [[0, "קצת לאחור, שיהיה מקום"], [1.5, "מאותתים ובודקים שמאלה"], [3.5, "פנוי? הגה שמאלה ויוצאים"]],
 };
 
-const DRAW: Record<SceneId, (ctx: SKRSContext2D, t: number, signs: SceneSigns) => void> = {
+const roadIds = Object.keys(SAME_ROAD) as (keyof typeof SAME_ROAD)[];
+/** Where the motorcycle rides in the same situation as the car, the words are the same too, unless MOTO_STAGES has its own. */
+export const SCENE_STAGES = { ...CAR_STAGES, ...Object.fromEntries(roadIds.map((id) => [id, CAR_STAGES[SAME_ROAD[id].as]])), ...MOTO_STAGES } as Record<SceneId, [number, string][]>;
+
+type Draw = (ctx: SKRSContext2D, t: number, signs: SceneSigns) => void;
+const DRAW: Record<Exclude<SceneId, MotoId>, Draw> = {
   ...ROAD_SCENES,
   ...CABIN_SCENES,
   ...TRAFFIC_SCENES,
@@ -262,6 +269,13 @@ const DRAW: Record<SceneId, (ctx: SKRSContext2D, t: number, signs: SceneSigns) =
   },
 };
 
+function draw(ctx: SKRSContext2D, id: SceneId, t: number, signs: SceneSigns) {
+  if (id in DRAW) return DRAW[id as keyof typeof DRAW](ctx, t, signs);
+  if (id in MOTO_SCENES) return MOTO_SCENES[id as keyof typeof MOTO_SCENES](ctx, t);
+  const { as, own = BLUE, dx = 0 } = SAME_ROAD[id as keyof typeof SAME_ROAD];
+  withRide({ own, dx, draw: motorcycle }, () => DRAW[as](ctx, t, signs));
+}
+
 export function drawScene(ctx: SKRSContext2D, id: SceneId, t: number, seconds: number, signs: SceneSigns = {}, captions = true) {
   ctx.save();
   ctx.clearRect(0, 0, SCENE_SIZE, SCENE_SIZE);
@@ -275,7 +289,7 @@ export function drawScene(ctx: SKRSContext2D, id: SceneId, t: number, seconds: n
   ctx.clip();
   ctx.fillStyle = GRASS;
   ctx.fillRect(0, 0, S, S);
-  DRAW[id](ctx, t, signs);
+  draw(ctx, id, t, signs);
   if (captions) caption(ctx, t, SCENE_STAGES[id]);
   ctx.restore();
   frame();

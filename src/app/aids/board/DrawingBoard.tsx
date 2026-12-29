@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  add, change, COLORS, draw, EMPTY, forward, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, PLACES, planOf, reach, read, ready, remove, resized, routesOf, SELF, shown, SIGNS, snapped, THINGS, turned, W, wake,
-  type Board, type Color, type Item, type Mover, type Place, type Stroke, type Thing,
+  add, change, COLORS, draw, EMPTY, forward, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, PLACES, planOf, reach, read, ready, remove, resized, routesOf, SELF, shown, SIGN_GROUPS, signsOf, snapped, THINGS, turned, W, wake,
+  type Board, type Color, type Item, type Mover, type Place, type SignGroup, type Stroke, type Thing,
 } from "@/lib/board/board";
+import { arrows, canUTurn, hasPriority, orderOf, uTurn } from "@/lib/board/priority";
 import { Defs, Ground, Picture } from "./Drawings";
 
 const KEPT = "drawing-board-2", BEFORE = "drawing-board"; // the second one is from before the lights changed by themselves
@@ -22,6 +23,7 @@ export function DrawingBoard() {
   const [past, setPast] = useState<Board[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("place");
+  const [group, setGroup] = useState<SignGroup>("1");
   const [tool, setTool] = useState<Tool>("arrow");
   const [color, setColor] = useState<Color>("red");
   const [chosen, setChosen] = useState<number | null>(null);
@@ -29,6 +31,7 @@ export function DrawingBoard() {
   const [full, setFull] = useState(false);
   const [drive, setDrive] = useState<Map<number, Mover> | null>(null);
   const [second, setSecond] = useState(0);
+  const [said, setSaid] = useState<{ board: Board; lines: string[]; stuck: boolean } | null>(null); // why this order, for the board it was said about
   const frame = useRef(0);
   const svg = useRef<SVGSVGElement>(null);
   const grab = useRef<(Grab & { pointer: number; before: Board; moved: boolean }) | null>(null);
@@ -59,14 +62,20 @@ export function DrawingBoard() {
   // The example: every vehicle with an arrow goes along it, stops at a red light, waits a moment at the end and comes back.
   const routes = useMemo(() => routesOf(board), [board]);
   const plan = useMemo(() => planOf(board), [board]);
+  const order = useMemo(() => orderOf(board), [board]);
+  const bare = useMemo(() => arrows(board, color) !== board, [board, color]);
+  const together = order.count > 1;
   const stop = () => { cancelAnimationFrame(frame.current); setDrive(null); };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  function play() {
-    let movers = ready(board, routes.some((r) => r.id === chosen) ? chosen : null), before = 0, still = 0;
+  function play(only: number | null) {
+    const all = only === null && together;
+    setSaid(all ? { board, lines: order.unclear.length ? order.unclear : [...order.reasons, ...order.notes], stuck: order.unclear.length > 0 } : { board, lines: order.teach(only ?? routes[0]?.id), stuck: false });
+    if (all && order.unclear.length) return;
+    let movers = ready(board, only), before = 0, still = 0;
     const step = (time: number) => {
       const dt = before ? Math.min(0.1, (time - before) / 1000) : 0;
       before = time;
-      movers = forward(movers, dt, clock(), plan);
+      movers = forward(movers, dt, clock(), plan, all ? order.gate : undefined);
       // At the end, or in front of a light that stays red because the teacher chose so.
       still = movers.every((m) => m.done || m.held) ? still + dt : 0;
       if (still > (movers.some((m) => m.held) ? 3 : 1.3)) return setDrive(null);
@@ -235,12 +244,25 @@ export function DrawingBoard() {
 
       <div className="board-tools">
         {drive ? <button type="button" className="btn board-play" onClick={stop}>עצירה</button>
-          : routes.length > 0 && <button type="button" className="btn board-play" onClick={play}>▶ דוגמה: {routes.some((r) => r.id === chosen) || routes.length === 1 ? "נסיעה לפי החץ" : "כולם נוסעים לפי החצים"}</button>}
+          : together ? (
+            <div className="board-row board-go">
+              <button type="button" className="btn board-play" onClick={() => play(null)}>▶ הפעלה לפי זכות קדימה</button>
+              {routes.some((r) => r.id === chosen) && <button type="button" className="btn secondary board-play" onClick={() => play(chosen)}>רק הנבחר</button>}
+            </div>
+          ) : routes.length > 0 && <button type="button" className="btn board-play" onClick={() => play(routes.some((r) => r.id === chosen) ? chosen : null)}>▶ דוגמה: {routes.some((r) => r.id === chosen) || routes.length === 1 ? "נסיעה לפי החץ" : "כולם נוסעים לפי החצים"}</button>}
+        {!drive && bare && <button type="button" className="btn secondary board-play" onClick={() => apply(arrows(board, color))}>חצים לפי האיתות של כל רכב</button>}
+        {said?.board === board && said.lines.length > 0 && (
+          <div className={said.stuck ? "warn board-why" : "notice board-why"} role="status">
+            {said.stuck && <strong>אי אפשר להפעיל עדיין</strong>}
+            {said.lines.map((l) => <div key={l}>{l}</div>)}
+          </div>
+        )}
         {item && !drawing && looks.length > 1 && (
           <div className="board-row board-looks" role="group" aria-label="מצב">
             {looks.map((name, n) => <button key={name} type="button" aria-pressed={item.state === n} onClick={() => item.state !== n && edit({ state: n })}>{name}</button>)}
           </div>
         )}
+        {item && !drawing && canUTurn(board, item) && <button type="button" className="btn secondary board-play" onClick={() => apply(uTurn(board, item, color))}>חץ לפניית פרסה</button>}
         {item && !drawing ? (
           <div className="board-row" role="group" aria-label={nameOf(item.what)}>
             <button type="button" onClick={() => edit({ angle: turned(item.angle, 45) })}>סיבוב</button>
@@ -263,7 +285,7 @@ export function DrawingBoard() {
 
         {tab === "pen" ? (
           <>
-            {!routes.length && <p className="muted board-hint">חץ שמתחיל ברכב מזיז אותו: מציירים, ולוחצים על "דוגמה".</p>}
+            {!routes.length && <p className="muted board-hint">חץ שמתחיל ברכב מזיז אותו: מציירים, ולוחצים על הכפתור הירוק.{hasPriority(board.place) && " כשיש כמה רכבים בצומת, הם נוסעים לפי זכות הקדימה."}</p>}
             <div className="board-row">
               {(Object.keys(TOOLS) as Tool[]).map((t) => <button key={t} type="button" aria-pressed={t === tool} onClick={() => setTool(t)}>{TOOLS[t]}</button>)}
             </div>
@@ -272,7 +294,13 @@ export function DrawingBoard() {
             </div>
           </>
         ) : (
-          <div className="board-shelf">
+          <>
+          {tab === "sign" && (
+            <div className="board-row board-groups" role="group" aria-label="סוג התמרור">
+              {(["1", "2", "4", "3", "6"] as SignGroup[]).map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{SIGN_GROUPS[g]}</button>)}
+            </div>
+          )}
+          <div key={tab + group} className="board-shelf">
             {tab === "place" && (Object.keys(PLACES) as Place[]).map((p) => (
               <button key={p} type="button" aria-pressed={p === board.place} onClick={() => apply({ ...board, place: p })}>
                 <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><Ground place={p} /></svg>{PLACES[p]}
@@ -280,18 +308,16 @@ export function DrawingBoard() {
             ))}
             {tab === "thing" && shelf(["drives"])}
             {tab === "more" && shelf(["stands", "flat"])}
-            {tab === "sign" && Object.entries(SIGNS).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([n, name]) => (
+            {tab === "sign" && signsOf(group).map(([n, name]) => (
               <button key={n} type="button" onClick={() => isSign(`sign_${n}`) && put(`sign_${n}`)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/board/${n}.webp`} alt="" loading="lazy" width={56} height={56} />{name}
               </button>
             ))}
           </div>
+          </>
         )}
       </div>
     </div>
   );
 }
-
-// An object with numbers as names is sorted by number: this puts the signs of right of way first.
-const ORDER = ["302", "301", "303", "306", "402", "309", "307", "428", "429", "431", "420", "432", "433", "626", "426", "203", "206", "207", "201", "202", "214", "122", "121", "114", "135", "129", "133", "102", "103", "141", "144"];

@@ -38,6 +38,7 @@ beforeAll(async () => {
   await ins("lead_pages", { teacher_id: T, enabled: true }, "teacher_id");
   await ins("leads", { teacher_id: T, first_name: "דנה", phone: "0501234567", license: "A2" });
   await ins("tax_filings", { teacher_id: T, kind: "vat", period_start: "2027-01-01", period_end: "2027-02-28" });
+  await ins("terms_acceptances", { teacher_id: T, version: "1.1.2027", text_hash: "d".repeat(64), signed_name: "מורה מומצא" });
   for (const bucket of BUCKETS) await svc.storage.from(bucket).upload(`${T}/probe.bin`, new Uint8Array([1, 2, 3]), { upsert: true, contentType: bucket === "teacher-videos" ? "video/mp4" : "application/octet-stream" });
 });
 
@@ -47,7 +48,7 @@ afterAll(async () => {
   await deleteUsers([a.id, b.id]);
 });
 
-const OWNED = ["expense_uploads", "expense_pages", "income_reports", "income_lines", "accountant_packages", "videos", "video_posts", "social_accounts", "support_grants", "ocr_usage", "lead_pages", "leads", "tax_filings"];
+const OWNED = ["expense_uploads", "expense_pages", "income_reports", "income_lines", "accountant_packages", "videos", "video_posts", "social_accounts", "support_grants", "ocr_usage", "lead_pages", "leads", "tax_filings", "terms_acceptances"];
 
 describe("positive control: teacher A does see their own data (otherwise 'blocked for everyone' would also pass)", () => {
   for (const table of OWNED) {
@@ -96,6 +97,7 @@ describe("another teacher and a signed-out visitor see nothing of teacher A", ()
       ["lead_pages", { teacher_id: a.id }],
       ["ocr_usage", { teacher_id: a.id, month: "2026-11-01", pages: 1 }],
       ["tax_filings", { teacher_id: a.id, kind: "vat", period_start: "2027-03-01", period_end: "2027-03-31" }],
+      ["terms_acceptances", { teacher_id: a.id, version: "2.1.2027", text_hash: "d".repeat(64), signed_name: "מורה מומצא" }],
       ["videos", { teacher_id: a.id, file_path: `${a.id}/x`, mime_type: "video/mp4", size_bytes: 1 }],
     ] as const) {
       const r = await b.client.from(table).insert(row);
@@ -146,6 +148,22 @@ describe("marks of filed reports", () => {
   it("only whole periods of one or two months", async () => {
     for (const [period_start, period_end] of [["2027-01-02", "2027-01-31"], ["2027-01-01", "2027-03-31"], ["2027-01-01", "2027-01-30"], ["2027-02-01", "2027-01-31"]])
       expect((await mark({ period_start, period_end })).error?.code, period_end).toBe("23514");
+  });
+});
+
+describe("a signature on the terms", () => {
+  const row = () => ({ teacher_id: b.id, version: "1.1.2027", text_hash: "d".repeat(64), signed_name: "מורה אחרת" });
+  it("is signed once for a version, and the teacher cannot change it, remove it or choose its time", async () => {
+    const table = () => b.client.from("terms_acceptances");
+    expect((await table().insert({ ...row(), accepted_at: "2020-01-01T00:00:00Z" })).error?.code).toBe("42501");
+    expect((await table().insert(row())).error).toBeNull();
+    expect((await table().insert(row())).error?.code).toBe("23505");
+    expect((await table().update({ signed_name: "שם אחר" }).eq("teacher_id", b.id)).error?.code).toBe("42501");
+    expect((await table().delete().eq("teacher_id", b.id)).error?.code).toBe("42501");
+    const { data } = await table().select("signed_name, accepted_at");
+    expect(data).toHaveLength(1);
+    expect(data![0].signed_name).toBe("מורה אחרת");
+    expect(Math.abs(Date.now() - Date.parse(data![0].accepted_at))).toBeLessThan(600_000);
   });
 });
 

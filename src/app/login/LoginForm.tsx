@@ -115,7 +115,7 @@ export function LoginForm({
         </button>
         {mode === "signup" && (
           <p className="muted">
-            יצירת חשבון היא הסכמה ל<Link href="/terms" target="_blank">תנאי השימוש</Link>. כאן כתוב <Link href="/privacy" target="_blank">איך שומרים על המידע שלך</Link>.
+            אחרי ההרשמה נבקש לקרוא ולאשר את <Link href="/terms" target="_blank">התקנון</Link>. כאן כתוב <Link href="/privacy" target="_blank">איך שומרים על המידע שלך</Link>.
           </p>
         )}
       </form>

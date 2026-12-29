@@ -33,7 +33,7 @@
 | לידים ודף ציבורי | `docs/leads.md` | `src/lib/leads`, `src/app/leads`, `src/app/l` |
 | חבילות מנוי | `docs/plans.md` | `src/lib/plans`, `src/app/plan` |
 | ניהול ותמיכה | `docs/support-access.md` | `src/lib/support`, `src/app/admin`, `src/app/support` |
-| תנאי שימוש ופרטיות | `docs/open-tasks.md` (`lawyer_review`) | `src/lib/terms.ts`, `src/app/terms`, `src/app/privacy` |
+| תנאי שימוש ופרטיות | `docs/open-tasks.md` (`lawyer_review`) | `src/lib/terms.ts`, `src/app/terms`, `src/app/accept`, `src/app/privacy` |
 | רשימת בתי הספר | `docs/schools-sources.md` | `src/app/admin/schools` |
 | הקמה והגדרות | `README.md`, `docs/setup-guide-he.md`, `.env.example` | |
 

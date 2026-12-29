@@ -15,9 +15,10 @@ export default async function MePage() {
   const teacherId = data?.claims?.sub;
   if (!teacherId) redirect("/login");
 
-  const [{ data: profile, error: profileErr }, { data: sub, error: subErr }] = await Promise.all([
+  const [{ data: profile, error: profileErr }, { data: sub, error: subErr }, { data: signed }] = await Promise.all([
     supabase.from("teacher_profiles").select("full_name, schools(name)").eq("user_id", teacherId).maybeSingle(),
     supabase.from("subscriptions").select("status, trial_ends_at").eq("user_id", teacherId).maybeSingle(),
+    supabase.from("terms_acceptances").select("accepted_at").eq("teacher_id", teacherId).order("accepted_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (profileErr || subErr) throw new Error("me_read_failed"); // not "no profile yet"
   if (!profile) redirect("/onboarding");
@@ -47,8 +48,9 @@ export default async function MePage() {
         )}
       </div>
       <Tiles tiles={area("me").tiles} />
-      <Link className="btn link" href="/privacy">איך שומרים על המידע שלך</Link>
-      <Link className="btn link" href="/terms">תנאי שימוש</Link>
+      <Link className="btn secondary" href="/terms">תקנון ותנאי שימוש</Link>
+      {signed && <p className="muted">אישרת את התקנון ב-{new Date(signed.accepted_at).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" })}.</p>}
+      <Link className="btn secondary" href="/privacy">איך שומרים על המידע שלך</Link>
       <form action="/auth/signout" method="post">
         <button className="btn secondary" type="submit">יציאה</button>
       </form>

@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { add, BRAKES, change, draw, EDGES, EMPTY, forward, headOf, inside, layered, MAX_ITEMS, placeAt, PLACES, planOf, read, ready, remove, resized, routesOf, shown, signalsOf, SIGNS, snapped, STAGE, statesOf, turned, wake, type Board, type Place } from "../../src/lib/board/board";
+import { add, BRAKES, change, draw, EDGES, EMPTY, forward, headOf, inside, layered, MAX_ITEMS, placeAt, PLACES, planOf, read, ready, remove, resized, routesOf, shown, signalsOf, SIGN_GROUPS, SIGNS, signsOf, snapped, STAGE, statesOf, turned, wake, type Board, type Place, type SignGroup } from "../../src/lib/board/board";
 
 describe("drawing board", () => {
   it("every sign has its official picture", () => {
@@ -45,6 +45,12 @@ describe("drawing board", () => {
     const mixed = { place: "tee", items: [null, { id: 1, what: "sign_toString", x: 1, y: 1, angle: 0, size: 1, state: 0 }, { id: 2, what: "light", x: -9, y: 1e9, angle: 720, size: 50, state: 7 }, { id: 2, what: "bus", x: 1, y: 1, angle: 0, size: 1, state: 0 }], strokes: [{ id: 3, color: "url(x)", points: [[1, 1]] }] };
     expect(read(JSON.stringify(mixed))).toEqual({ place: "tee", items: [{ id: 2, what: "light", x: 15, y: 705, angle: 0, size: 2, state: 7 }], strokes: [] });
     expect(statesOf("sign_302")).toBe(1);
+  });
+  it("every sign is in one group, with a name of its own", () => {
+    const all = (Object.keys(SIGN_GROUPS) as SignGroup[]).flatMap((g) => signsOf(g));
+    expect(all.map(([n]) => n).sort()).toEqual(Object.keys(SIGNS).sort());
+    expect(new Set(all.map(([, name]) => name)).size).toBe(all.length);
+    expect(signsOf("4").map(([n]) => n)).toContain("402");
   });
   it("signs stand next to the road and face the drivers on their right side", () => {
     for (const place of Object.keys(PLACES) as Place[]) {

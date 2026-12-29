@@ -2,16 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { post } from "@/lib/post";
 import { STYLES } from "@/lib/video/rules";
 
 type Props = {
   id: string; status: string; visuals: boolean; words: string[]; style: string; name: string; city: string; phone: string;
 };
 
-async function post(path: string, body: unknown) {
-  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  return res?.ok ?? false;
-}
+const send = async (path: string, body: unknown) => (await post(path, body))?.ok ?? false;
 
 export function VideoEditor(p: Props) {
   const router = useRouter();
@@ -24,11 +22,11 @@ export function VideoEditor(p: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function send() {
+  async function edit() {
     setBusy(true);
     setMsg(null);
-    const saved = words.length === 0 || (await post("/videos/transcript", { id: p.id, words }));
-    const queued = saved && (await post("/videos/render", { id: p.id, style, visuals, name, city, phone }));
+    const saved = words.length === 0 || (await send("/videos/transcript", { id: p.id, words }));
+    const queued = saved && (await send("/videos/render", { id: p.id, style, visuals, name, city, phone }));
     setBusy(false);
     if (!queued) return setMsg("לא הצלחנו לשלוח לעריכה. כדאי לבדוק שיש קליטה ושמספר הטלפון תקין, ולנסות שוב.");
     router.refresh();
@@ -58,7 +56,7 @@ export function VideoEditor(p: Props) {
       <input placeholder="שם" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       <input placeholder="עיר" value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} />
       <input placeholder="טלפון" value={phone} maxLength={20} inputMode="tel" onChange={(e) => setPhone(e.target.value)} />
-      <button className="btn" disabled={busy} onClick={send}>{busy ? "שולח..." : p.status === "ready" ? "עריכה מחדש" : "עריכת הסרטון"}</button>
+      <button className="btn" disabled={busy} onClick={edit}>{busy ? "שולח..." : p.status === "ready" ? "עריכה מחדש" : "עריכת הסרטון"}</button>
       {msg && <p role="alert">{msg}</p>}
     </div>
   );

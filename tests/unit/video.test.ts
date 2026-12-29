@@ -9,6 +9,11 @@ describe("video upload rules", () => {
   });
   it("refuses other types, empty and oversized files", () => {
     expect(checkVideoRequest("a.exe", 5, "application/x-msdownload")).toEqual({ ok: false, code: "bad_type" });
+    // A phone that does not say what the file is: the ending decides, and a clear other type does not pass by its name.
+    expect(checkVideoRequest("IMG_1.MOV", 5, "")).toMatchObject({ ok: true, type: "video/quicktime" });
+    expect(checkVideoRequest("a.m4v", 5, "video/x-m4v")).toMatchObject({ ok: true, type: "video/mp4" });
+    expect(checkVideoRequest("a.mp4", 5, "text/html").ok).toBe(false);
+    expect(checkVideoRequest("a", 5, "").ok).toBe(false);
     expect(checkVideoRequest("a.mp4", 0, "video/mp4")).toEqual({ ok: false, code: "empty" });
     expect(checkVideoRequest("a.mp4", "abc", "video/mp4")).toEqual({ ok: false, code: "empty" });
     expect(checkVideoRequest("a.mp4", MAX_VIDEO_BYTES + 1, "video/mp4")).toEqual({ ok: false, code: "too_large" });

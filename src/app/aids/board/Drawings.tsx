@@ -2,7 +2,7 @@
 // Only signs and lights are seen from the front, on a pole, so they can always be read.
 import { memo } from "react";
 import type { Item, Place, Thing } from "@/lib/board/board";
-import { BRAKES, H, isSign, KERB_HALF, W } from "@/lib/board/board";
+import { BRAKES, H, isSign, KERB_HALF, ONE_WAY, W } from "@/lib/board/board";
 
 // The roads go on past the board, so on a full screen of any shape they reach the edge.
 const TOP = -600, END = H + 600, LEFT = -900, RIGHT = W + 900;
@@ -67,13 +67,47 @@ const straight = (l: number, r: number) => `M${l} ${TOP}V${END}H${r}V${TOP}Z`;
 const CROSS = `M220 ${TOP}V259Q220 295 184 295H${LEFT}V455H184Q220 455 220 491V${END}H380V491Q380 455 416 455H${RIGHT}V295H416Q380 295 380 259V${TOP}Z`;
 const TEE = `M${LEFT} 295H${RIGHT}V455H416Q380 455 380 491V${END}H220V491Q220 455 184 455H${LEFT}Z`;
 // A quarter of the roundabout, four times around: the edge of the road, a soft corner, the circle, and again.
-const far = 1300, quarter = (a: number) => {
+// `half` is half the road, `r` the circle, and `soft` the corner between them.
+const far = 1300, quarter = (half: number, r: number, soft: number) => (a: number) => {
+  const in_ = half + soft, up = Math.sqrt((r + soft) ** 2 - in_ ** 2), k = r / (r + soft);
   const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
   const p = (x: number, y: number) => `${(300 + x * c - y * s).toFixed(1)} ${(375 + x * s + y * c).toFixed(1)}`;
-  return `L${p(80, -far)}L${p(80, -174.8)}A40 40 0 0 0 ${p(97.4, -141.8)}A172 172 0 0 1 ${p(141.8, -97.4)}A40 40 0 0 0 ${p(174.8, -80)}L${p(far, -80)}`;
+  return `L${p(half, -far)}L${p(half, -up)}A${soft} ${soft} 0 0 0 ${p(in_ * k, -up * k)}A${r} ${r} 0 0 1 ${p(up * k, -in_ * k)}A${soft} ${soft} 0 0 0 ${p(up, -half)}L${p(far, -half)}`;
 };
-const ROUND = `M220 ${375 - far}${[0, 90, 180, 270].map(quarter).join("")}Z`;
+const ROUND = `M220 ${375 - far}${[0, 90, 180, 270].map(quarter(80, 172, 40)).join("")}Z`, ROUND_TWO = `M192 ${375 - far}${[0, 90, 180, 270].map(quarter(108, 195, 30)).join("")}Z`;
 const center = (from: number, to: number) => `M300 ${from}V${to}`;
+
+/** A junction where one of the roads, or both, are one-way: no line in the middle, a stop line over all of the road, and arrows. */
+const oneWay = (place: Place) => function OneWay() {
+  const { up, across: side } = ONE_WAY[place]!;
+  const pointer = (x: number, y: number, turn: number) => <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn})`} d="M-3.5 34V-8H-13L0 -36L13 -8H3.5V34Z" fill={LINE} opacity={0.93} />;
+  return (
+    <>
+      <Paved d={CROSS} />
+      {up === undefined ? <><Mark d={`${center(TOP, 160)}M300 590V${END}`} dash={DASH} /><Mark d="M300 160V256M300 494V590" /><Mark d="M304 497H378M222 253H296" w={9} /></>
+        : <><Mark d="M222 497H378" w={9} />{[610, 190, 60].map((y) => pointer(300, y, 0))}</>}
+      {side === undefined ? <><Mark d={`M${LEFT} 375H60M540 375H${RIGHT}`} dash={DASH} /><Mark d="M60 375H181M419 375H540" /><Mark d="M178 379V453M422 297V371" w={9} /></>
+        : <><Mark d="M422 297V453" w={9} />{[545, 110].map((x) => pointer(x, 375, 270))}</>}
+    </>
+  );
+};
+
+/** One-way roads of two lanes. The marks before the line: the left lane turns left, and from the right lane left or straight. */
+const TwoLeft = () => {
+  const head = (x: number, y: number, turn: number) => <path transform={`translate(${x} ${y}) rotate(${turn})`} d="M0 -14L11 6H-11Z" fill={LINE} opacity={0.93} />;
+  const left = (x: number, y: number) => <g key={x}><path d={`M${x} ${y + 44}V${y + 12}Q${x} ${y} ${x - 12} ${y}`} fill="none" stroke={LINE} strokeWidth={6} opacity={0.93} />{head(x - 17, y, 270)}</g>;
+  const ahead = (x: number, y: number, turn: number) => <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn})`}><path d="M0 34V-20" stroke={LINE} strokeWidth={6} opacity={0.93} />{head(0, -26, 0)}</g>;
+  return (
+    <>
+      <Paved d={CROSS} />
+      <Mark d={`${center(TOP, 170)}M300 600V${END}M${LEFT} 375H170M550 375H${RIGHT}`} dash={DASH} />
+      <Mark d="M300 170V256M300 501V600M170 375H181M426 375H550" />
+      <Mark d="M222 497H378M422 297V453" w={9} />
+      {left(260, 525)}{left(340, 525)}<path d="M340 545V508" stroke={LINE} strokeWidth={6} opacity={0.93} />{head(340, 512, 0)}
+      {[260, 340].map((x) => ahead(x, 110, 0))}{[335, 415].flatMap((y) => [ahead(90, y, 270), ahead(490, y, 270)])}
+    </>
+  );
+};
 
 const GROUND: Record<Place, () => React.ReactNode> = {
   empty: () => <Box x={LEFT} y={TOP} w={RIGHT - LEFT} h={END - TOP} fill="#eef1f5" />,
@@ -103,6 +137,7 @@ const GROUND: Record<Place, () => React.ReactNode> = {
       <Mark d="M304 497H378M222 253H296M178 379V453M422 297V371" w={9} />
     </>
   ),
+  two_one: oneWay("two_one"), one_two: oneWay("one_two"), one_one: oneWay("one_one"), two_left: TwoLeft,
   tee: () => (
     <>
       <Paved d={TEE} />
@@ -124,6 +159,25 @@ const GROUND: Record<Place, () => React.ReactNode> = {
       <circle cx={303} cy={379} r={82} fill="#0003" />
       <circle cx={300} cy={375} r={80} fill="url(#b-walk)" stroke={KERB} strokeWidth={6} />
       <circle cx={300} cy={375} r={62} fill="url(#b-grass)" stroke="#9aa09c" strokeWidth={4} />
+      <Tree x={300} y={372} r={27} /><Tree x={272} y={396} r={13} /><Tree x={330} y={398} r={14} />
+    </>
+  ),
+  // No arrows on the road: with them, the marks decide who goes where.
+  ring_two: () => (
+    <>
+      <Paved d={ROUND_TWO} />
+      <circle cx={300} cy={375} r={141} fill="none" stroke={LINE} strokeWidth={4} strokeDasharray="20 16.9" opacity={0.93} />
+      {[0, 90, 180, 270].map((a) => (
+        <g key={a} transform={`rotate(${a} 300 375)`}>
+          <Mark d={`M297 604V${END}M303 604V${END}`} w={3} />
+          <Mark d={`M246 598V${END}M354 598V${END}`} dash={DASH} />
+          <path d="M300 606L293 578Q300 570 307 578Z" fill="url(#b-walk)" stroke={KERB} strokeWidth={4} strokeLinejoin="round" />
+          <Mark d="M312 580H406" w={8} dash="12 7" />
+        </g>
+      ))}
+      <circle cx={303} cy={379} r={85} fill="#0003" />
+      <circle cx={300} cy={375} r={83} fill="url(#b-walk)" stroke={KERB} strokeWidth={6} />
+      <circle cx={300} cy={375} r={65} fill="url(#b-grass)" stroke="#9aa09c" strokeWidth={4} />
       <Tree x={300} y={372} r={27} /><Tree x={272} y={396} r={13} /><Tree x={330} y={398} r={14} />
     </>
   ),

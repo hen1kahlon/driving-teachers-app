@@ -7,13 +7,14 @@ import { sealToken } from "./tokens";
 
 type Found = { platform: Platform; externalId: string; name: string; access: string; refresh?: string | null; expiresInSec?: number | null };
 
+const WAIT_MS = 20_000; // the teacher is looking at an empty page meanwhile
 const get = async (url: string, headers: Record<string, string> = {}) => {
-  const r = await fetch(url, { headers });
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(WAIT_MS) });
   if (!r.ok) throw new Error(`http_${r.status}`);
   return (await r.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 const form = async (url: string, body: Record<string, string>) => {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body), signal: AbortSignal.timeout(WAIT_MS) });
   if (!r.ok) throw new Error(`http_${r.status}`);
   return (await r.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 };

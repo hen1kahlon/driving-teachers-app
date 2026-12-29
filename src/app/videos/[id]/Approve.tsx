@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { post } from "@/lib/post";
 
 export function Approve({ id }: { id: string }) {
   const router = useRouter();
@@ -9,10 +10,10 @@ export function Approve({ id }: { id: string }) {
   const [failed, setFailed] = useState(false);
   async function approve() {
     setBusy(true);
-    const res = await fetch("/videos/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
+    const res = await post("/videos/approve", { id });
     setFailed(!res?.ok);
     setBusy(false);
-    router.refresh();
+    if (res) router.refresh();
   }
   return (
     <>

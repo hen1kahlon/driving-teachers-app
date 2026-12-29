@@ -1,41 +1,9 @@
 // Animations for stage A of the student card, "operating the car": the driver's place, pedals, gear selector, slopes.
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import { blink, BLUE, brake, car, clamp, dashes, during, gaze, gauge, GREY, lerp, LINE, person, road, ROAD, route, S, step, street, thickRoad, write } from "./scene-kit";
+import { blink, BLUE, box, brake, car, clamp, dashes, disc, during, focus, gaze, gauge, GREY, lerp, line, LINE, person, road, ROAD, route, S, step, street, thickRoad, write } from "./scene-kit";
 
 type Draw = (ctx: SKRSContext2D, t: number) => void;
 const FOCUS = "#fde047", PANEL = "#1f2937", DARK = "#111827", OFF = "#475569";
-
-function box(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number, fill: string) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-}
-function disc(ctx: SKRSContext2D, x: number, y: number, r: number, fill: string) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-function line(ctx: SKRSContext2D, points: [number, number][], width: number, color: string) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath();
-  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-  ctx.lineCap = "butt";
-  ctx.lineJoin = "miter";
-}
-/** A yellow frame around what is being spoken about. */
-function focus(ctx: SKRSContext2D, t: number, x: number, y: number, w: number, h: number) {
-  const grow = 3 * Math.sin(t * 6);
-  ctx.strokeStyle = FOCUS;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2 - grow, y - h / 2 - grow, w + 2 * grow, h + 2 * grow, 22);
-  ctx.stroke();
-}
 
 function steeringWheel(ctx: SKRSContext2D, x: number, y: number, r: number, angle: number) {
   ctx.save();
