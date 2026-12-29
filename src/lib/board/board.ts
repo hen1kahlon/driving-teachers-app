@@ -172,8 +172,6 @@ export function headOf(points: [number, number][]): string {
 
 /** The state in which a light changes by itself. A new light starts with it. */
 export const SELF: Record<string, number> = { light: 6, walk_light: 2 };
-/** Boards from before the lights changed by themselves: now they all do. */
-export const wake = (b: Board): Board => ({ ...b, items: b.items.map((i) => (i.what in SELF ? { ...i, state: SELF[i.what] } : i)) });
 
 export const short = (a: number) => ((((a % 360) + 540) % 360) - 180);
 export const wayOf = (angle: number) => (((Math.round(angle / 90) * 90) % 360) + 360) % 360; // 0 up, 90 right, 180 down, 270 left
@@ -399,23 +397,4 @@ export function forward(all: Mover[], dt: number, second: number, plan: Plan, ga
     next.push({ ...m, ...placeAt(m.route, m.start, s), s, v: stops ? 0 : v, done, held, rest: m.rest + (stops && line < 1 ? dt : 0), state: signal + (brakes ? BRAKES : 0) });
   }
   return next;
-}
-
-/** Reads a board that was kept on the phone. Anything that is not right is left out, so an old one never breaks the screen. */
-export function read(text: string | null): Board {
-  try {
-    const v = JSON.parse(text ?? "") as Partial<Record<keyof Board, unknown>>;
-    const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-    const seen = new Set<number>();
-    const fresh = (id: unknown) => num(id) && !seen.has(id) && !!seen.add(id);
-    const items = (Array.isArray(v.items) ? (v.items as Item[]) : []).slice(0, MAX_ITEMS)
-      .filter((i) => i && typeof i.what === "string" && (isThing(i.what) || isSign(i.what)) && [i.x, i.y, i.angle, i.size, i.state].every(num) && fresh(i.id))
-      .map((i) => ({ id: i.id, what: i.what, ...inside(i.x, i.y), angle: turned(i.angle, 0), size: resized(i.size, 0), state: Math.abs(Math.trunc(i.state)) % statesOf(i.what) }));
-    const strokes = (Array.isArray(v.strokes) ? (v.strokes as Stroke[]) : []).slice(0, MAX_STROKES)
-      .filter((s) => s && typeof s.color === "string" && Object.hasOwn(COLORS, s.color) && Array.isArray(s.points) && s.points.length > 0 && s.points.length <= MAX_POINTS && s.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(num)) && fresh(s.id))
-      .map((s) => ({ id: s.id, color: s.color, arrow: s.arrow === true, points: s.points }));
-    return { place: typeof v.place === "string" && Object.hasOwn(PLACES, v.place) ? (v.place as Place) : EMPTY.place, items, strokes };
-  } catch {
-    return EMPTY;
-  }
 }

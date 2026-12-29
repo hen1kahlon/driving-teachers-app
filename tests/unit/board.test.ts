@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { add, BRAKES, change, draw, EDGES, EMPTY, forward, headOf, inside, layered, MAX_ITEMS, placeAt, PLACES, planOf, read, ready, remove, resized, routesOf, shown, signalsOf, SIGN_GROUPS, SIGNS, signsOf, snapped, STAGE, statesOf, turned, wake, type Board, type Place, type SignGroup } from "../../src/lib/board/board";
+import { add, BRAKES, change, draw, EDGES, EMPTY, forward, headOf, inside, layered, MAX_ITEMS, placeAt, PLACES, planOf, ready, remove, resized, routesOf, shown, signalsOf, SIGN_GROUPS, SIGNS, signsOf, snapped, STAGE, statesOf, turned, type Board, type Place, type SignGroup } from "../../src/lib/board/board";
 
 describe("drawing board", () => {
   it("every sign has its official picture", () => {
@@ -38,12 +38,7 @@ describe("drawing board", () => {
     expect(draw(EMPTY, { ...line, points: [[10, 10], [14, 10]] })).toBe(EMPTY);
     expect(headOf([[10, 10], [100, 10]])).toMatch(/L100 10L/);
   });
-  it("reads back what it kept, and leaves out what is not right", () => {
-    const b = draw(change(add(add(EMPTY, "bus"), "sign_301"), 1, { angle: 90, state: 2 }), { color: "blue", arrow: false, points: [[1, 2], [30, 40]] });
-    expect(read(JSON.stringify(b))).toEqual(b);
-    for (const bad of [null, "", "{", "null", "[]", '{"items":5,"strokes":"x","place":"moon"}']) expect(read(bad)).toEqual(EMPTY);
-    const mixed = { place: "tee", items: [null, { id: 1, what: "sign_toString", x: 1, y: 1, angle: 0, size: 1, state: 0 }, { id: 2, what: "light", x: -9, y: 1e9, angle: 720, size: 50, state: 7 }, { id: 2, what: "bus", x: 1, y: 1, angle: 0, size: 1, state: 0 }], strokes: [{ id: 3, color: "url(x)", points: [[1, 1]] }] };
-    expect(read(JSON.stringify(mixed))).toEqual({ place: "tee", items: [{ id: 2, what: "light", x: 15, y: 705, angle: 0, size: 2, state: 7 }], strokes: [] });
+  it("a sign has one look", () => {
     expect(statesOf("sign_302")).toBe(1);
   });
   it("every sign is in one group, with a name of its own", () => {
@@ -192,9 +187,7 @@ describe("traffic lights", () => {
       });
     }
   });
-  it("stay on what the teacher chose, and old boards start to change", () => {
+  it("stay on what the teacher chose", () => {
     expect(new Set(see(lights("junction", [0]), "light", 0, 0))).toEqual(new Set([0]));
-    const old = change(add(add(EMPTY, "light"), "car_red"), 1, { state: 0 });
-    expect(wake(old).items.map((i) => i.state)).toEqual([6, 0]);
   });
 });

@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  add, change, COLORS, draw, EMPTY, forward, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, PLACES, planOf, reach, read, ready, remove, resized, routesOf, SELF, shown, SIGN_GROUPS, signsOf, snapped, THINGS, turned, W, wake,
+  add, change, COLORS, draw, EMPTY, forward, H, headOf, inside, isKerb, isSign, kindOf, layered, looksOf, MAX_POINTS, nameOf, pathOf, PLACES, planOf, reach, ready, remove, resized, routesOf, SELF, shown, SIGN_GROUPS, signsOf, snapped, THINGS, turned, W,
   type Board, type Color, type Item, type Mover, type Place, type SignGroup, type Stroke, type Thing,
 } from "@/lib/board/board";
 import { arrows, canUTurn, hasPriority, orderOf, uTurn } from "@/lib/board/priority";
 import { Defs, Ground, Picture } from "./Drawings";
 
-const KEPT = "drawing-board-2", BEFORE = "drawing-board"; // the second one is from before the lights changed by themselves
 const clock = () => Date.now() / 1000;
 const TABS = { place: "כביש", thing: "רכבים", sign: "תמרורים", more: "תוספות", pen: "ציור" } as const;
 type Tab = keyof typeof TABS;
@@ -21,7 +20,6 @@ type Grab = { how: "move"; id: number; dx: number; dy: number } | { how: "turn";
 export function DrawingBoard() {
   const [board, setBoard] = useState<Board>(EMPTY);
   const [past, setPast] = useState<Board[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("place");
   const [group, setGroup] = useState<SignGroup>("1");
   const [tool, setTool] = useState<Tool>("arrow");
@@ -36,18 +34,23 @@ export function DrawingBoard() {
   const svg = useRef<SVGSVGElement>(null);
   const grab = useRef<(Grab & { pointer: number; before: Board; moved: boolean }) | null>(null);
 
-  // The last board stays on this device only, so a refresh in the middle of a lesson does not lose it.
+  // Boards were once kept on the phone. Nothing is kept now, so what is still there goes away.
   useEffect(() => {
-    try {
-      const kept = localStorage.getItem(KEPT);
-      setBoard(kept === null ? wake(read(localStorage.getItem(BEFORE))) : read(kept));
-    } catch { /* the browser does not keep anything */ }
-    setLoaded(true);
+    try { for (const key of ["drawing-board", "drawing-board-2"]) localStorage.removeItem(key); } catch { /* the browser does not keep anything */ }
   }, []);
+  // Every entry starts with a clean board. A phone often keeps the page alive behind other apps, so leaving the app cleans it too.
+  // It also happens when the screen locks in the middle of a lesson: "undo" brings the board back.
   useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(KEPT, JSON.stringify(board)); } catch { /* no room: the board still works */ }
-  }, [board, loaded]);
+    const leave = () => {
+      if (document.visibilityState !== "hidden") return;
+      cancelAnimationFrame(frame.current);
+      grab.current = null;
+      if (board.items.length || board.strokes.length) setPast((p) => [...p.slice(-49), board]);
+      setBoard(EMPTY); setDrive(null); setLine(null); setChosen(null); setTab("place"); setFull(false);
+    };
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [board]);
 
   // A finger that holds something moves only that thing. A finger on the empty road scrolls the page to the tools below.
   useEffect(() => {
