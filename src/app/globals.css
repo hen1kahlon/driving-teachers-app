@@ -193,7 +193,7 @@ html:has(.video-top) { scroll-padding: calc(30vh + 48px) 0 88px; }
 /* The hidden copy of the text gives the field its height, so the whole line is always seen. */
 .lines li > div { flex: 1; min-width: 0; display: grid; }
 .lines li > div::after { content: attr(data-text); visibility: hidden; white-space: pre-wrap; }
-.lines li > div::after, .lines textarea { grid-area: 1 / 1; width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; line-height: 1.5; overflow-wrap: anywhere; resize: none; overflow: hidden; background: #fff; }
+.lines li > div::after, .lines textarea { grid-area: 1 / 1; box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; line-height: 1.5; overflow-wrap: anywhere; resize: none; overflow: hidden; background: #fff; }
 
 /* Smart scan */
 .scan-stage { position: relative; margin: 8px 0; border-radius: 10px; overflow: hidden; background: #111; touch-action: none; user-select: none; }
