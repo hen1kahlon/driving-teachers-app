@@ -1,15 +1,34 @@
 import "server-only";
 import type { ProfileValues } from "@/app/profile/ProfileForm";
 import type { School } from "@/app/profile/SchoolPicker";
+import { maskOf, PRIVATE_FIELDS, type PrivateField } from "@/lib/mask";
 import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
 
 const text = (v: number | string | null | undefined) => (v == null ? "" : String(v));
 
+type Profile = { values: ProfileValues; schools: School[]; exists: boolean; complete: boolean };
+
+/** For the screen: a private detail that exists is not in `values`, only its mask is sent. */
+export async function loadProfilePage(teacherId: string): Promise<Profile & { masks: Partial<Record<PrivateField, string>> }> {
+  const p = await readProfile(teacherId);
+  const masks: Partial<Record<PrivateField, string>> = {};
+  for (const f of PRIVATE_FIELDS) {
+    if (!p.values[f]) continue;
+    masks[f] = maskOf(f, p.values[f]);
+    p.values[f] = "";
+  }
+  return { ...p, masks };
+}
+
+/** The full private details of the signed-in teacher. `teacherId` must come from the verified session. */
+export async function privateDetails(teacherId: string): Promise<Record<PrivateField, string>> {
+  const { values } = await readProfile(teacherId);
+  return Object.fromEntries(PRIVATE_FIELDS.map((f) => [f, values[f]])) as Record<PrivateField, string>;
+}
+
 /** `complete` is false for a profile from before the business questions were added. */
-export async function loadProfilePage(
-  teacherId: string,
-): Promise<{ values: ProfileValues; schools: School[]; exists: boolean; complete: boolean }> {
+async function readProfile(teacherId: string): Promise<Profile> {
   const supabase = await createClient();
   const [{ data: profile, error: e1 }, { data: schools, error: e2 }, { data: settings }] = await Promise.all([
     supabase.from("teacher_profiles").select("*").eq("user_id", teacherId).maybeSingle(),

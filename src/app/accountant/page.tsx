@@ -9,8 +9,10 @@ import { qty } from "@/lib/he";
 import { mailConfigured } from "@/lib/accountant/send";
 import { MAX_EMAIL_BYTES, MAX_MAILED_BYTES, attentionCount, loadPreview } from "@/lib/accountant/service";
 import { fmtMoney, signedInTeacher } from "@/lib/expenses/view";
+import { maskOf } from "@/lib/mask";
 import { createClient } from "@/lib/supabase/server";
 import { decryptFields } from "@/lib/teacher-secrets";
+import { PrivateText } from "../profile/PrivateFields";
 import { approvePackage, sendPackage } from "./actions";
 
 export const metadata = { title: "חבילה לרואה החשבון" };
@@ -156,7 +158,7 @@ export default async function AccountantPage({
             secrets.accountant_email ? (
               <form action={sendPackage}>
                 <input type="hidden" name="id" value={latest.id} />
-                <p>לשלוח את החבילה ל{secrets.accountant_name ? `${secrets.accountant_name}, ` : ""}{secrets.accountant_email}?</p>
+                <p>לשלוח את החבילה ל{secrets.accountant_name ?? "רואה החשבון"}? המייל: <PrivateText name="accountantEmail" mask={maskOf("accountantEmail", secrets.accountant_email)} label="מייל של רואה החשבון" /></p>
                 {!mailConfigured() && <p className="notice">שליחת מייל עוד לא הופעלה. אפשר להוריד ולשלוח בעצמך.</p>}
                 {latest.file_size > MAX_MAILED_BYTES ? <p className="warn">החבילה גדולה מדי למייל. כדאי להוריד ולשלוח בעצמך, למשל בוואטסאפ.</p>
                   : latest.file_size > MAX_EMAIL_BYTES && <p className="notice">החבילה גדולה, ולכן היא תישלח בכמה מיילים. כל המסמכים ייכנסו.</p>}
