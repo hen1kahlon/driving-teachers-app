@@ -176,6 +176,8 @@ label.btn { cursor: pointer; }
 .btn-row .btn { margin-top: 8px; }
 
 /* Editing a video: the player stays in sight while the text is scrolled. */
+/* A field that is opened stops between the player and the bottom bar, also above a keyboard. */
+html:has(.video-top) { scroll-padding: calc(30vh + 48px) 0 88px; }
 .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .title-row h1 { overflow-wrap: anywhere; }
 .title-row button { flex: none; min-height: 44px; }
@@ -185,7 +187,7 @@ label.btn { cursor: pointer; }
 .video-top .tabs button { padding: 7px; }
 .save-state { margin: 4px 0 0; font-size: 0.85rem; line-height: 1.3; }
 .lines { list-style: none; margin: 8px 0 0; padding: 0; }
-.lines li { display: flex; align-items: flex-start; gap: 6px; padding: 4px; border-radius: 10px; scroll-margin-top: 45vh; }
+.lines li { display: flex; align-items: flex-start; gap: 6px; padding: 4px; border-radius: 10px; }
 .lines li.now { background: var(--soft); }
 .lines li > button { flex: none; min-width: 62px; min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--primary); font-size: 0.9rem; cursor: pointer; }
 /* The hidden copy of the text gives the field its height, so the whole line is always seen. */
