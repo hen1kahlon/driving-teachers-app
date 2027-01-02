@@ -1,9 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import type { PrivateField } from "@/lib/mask";
 import { SOFTWARE_OPTIONS } from "@/lib/validation";
 import { saveProfile, type ProfileFormState } from "./actions";
 import { BusinessFields } from "./BusinessFields";
+import { PrivateFields, PrivateInput } from "./PrivateFields";
 import { SchoolPicker, type School } from "./SchoolPicker";
 
 export type ProfileValues = {
@@ -37,7 +39,7 @@ export type ProfileValues = {
   reportPeriodMonths: number;
 };
 
-export function ProfileForm({ initial, schools, submitLabel }: { initial: ProfileValues; schools: School[]; submitLabel: string }) {
+export function ProfileForm({ initial, masks = {}, schools, submitLabel }: { initial: ProfileValues; masks?: Partial<Record<PrivateField, string>>; schools: School[]; submitLabel: string }) {
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveProfile, {});
   const [software, setSoftware] = useState(initial.software);
   const err = state.errors ?? {};
@@ -47,8 +49,8 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
   useEffect(() => {
     if (!state.errors) return;
     let el = form.current?.querySelector("p.error")?.previousElementSibling;
-    while (el && !el.matches("input, select, label:has(input)")) el = el.previousElementSibling;
-    if (el?.matches("label")) el = el.querySelector("input");
+    while (el && !el.matches("input, select, label:has(input), .private")) el = el.previousElementSibling;
+    if (el?.matches("label, .private")) el = el.querySelector("input:not([type=hidden])");
     if (!(el instanceof HTMLElement)) return;
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "center" });
@@ -64,6 +66,7 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
 
   return (
     <form ref={form} onSubmit={onSubmit} noValidate>
+      <PrivateFields masks={masks}>
       <div className="card">
         <h2>פרטים אישיים</h2>
         <label htmlFor="fullName">שם פרטי ושם משפחה, כמו בתעודת הזהות</label>
@@ -71,11 +74,11 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
         {err.fullName && <p className="error">{err.fullName}</p>}
 
         <label htmlFor="phone">טלפון</label>
-        <input id="phone" name="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" defaultValue={initial.phone} />
+        <PrivateInput name="phone" label="טלפון" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" initial={initial.phone} />
         {err.phone && <p className="error">{err.phone}</p>}
 
         <label htmlFor="ownerId">תעודת זהות שלך</label>
-        <input id="ownerId" name="ownerId" dir="ltr" inputMode="numeric" autoComplete="off" defaultValue={initial.ownerId} />
+        <PrivateInput name="ownerId" label="תעודת זהות" dir="ltr" inputMode="numeric" autoComplete="off" initial={initial.ownerId} />
         <p className="muted">נשמר מוצפן. רק את/ה רואה אותו.</p>
         {err.ownerId && <p className="error">{err.ownerId}</p>}
       </div>
@@ -113,7 +116,7 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
         <label htmlFor="accountantName">שם</label>
         <input id="accountantName" name="accountantName" defaultValue={initial.accountantName} />
         <label htmlFor="accountantEmail">מייל</label>
-        <input id="accountantEmail" name="accountantEmail" type="email" dir="ltr" defaultValue={initial.accountantEmail} />
+        <PrivateInput name="accountantEmail" label="מייל של רואה החשבון" type="email" dir="ltr" initial={initial.accountantEmail} />
         {err.accountantEmail && <p className="error">{err.accountantEmail}</p>}
 
         <label htmlFor="reportPeriodMonths">כל כמה חודשים לשלוח לו חבילה?</label>
@@ -140,6 +143,7 @@ export function ProfileForm({ initial, schools, submitLabel }: { initial: Profil
       <button className="btn" type="submit" disabled={pending}>
         {pending ? "שומר..." : submitLabel}
       </button>
+      </PrivateFields>
     </form>
   );
 }

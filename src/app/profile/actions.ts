@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { logEvent } from "@/lib/log";
+import { isPrivateField, withKept, type PrivateField } from "@/lib/mask";
+import { privateDetails } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { encryptFields } from "@/lib/teacher-secrets";
 import { businessFacts, profileSchema } from "@/lib/validation";
@@ -11,13 +13,37 @@ export type ProfileFormState = {
   message?: string;
 };
 
+/** The details the teacher asked to see, of the signed-in teacher only. Null when they could not be read. */
+export async function revealDetails(names: PrivateField[]): Promise<Partial<Record<PrivateField, string>> | null> {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const teacherId = claims?.claims?.sub;
+  if (!teacherId || !Array.isArray(names)) return null;
+  try {
+    const all = await privateDetails(teacherId);
+    return Object.fromEntries(names.filter(isPrivateField).map((n) => [n, all[n]]));
+  } catch {
+    logEvent({ event: "profile.reveal", status: "failed" });
+    return null;
+  }
+}
+
 export async function saveProfile(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const teacherId = claims?.claims?.sub;
   if (!teacherId) redirect("/login");
 
-  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  let fields: Record<string, FormDataEntryValue> = Object.fromEntries(formData);
+  if (formData.has("kept")) {
+    try {
+      fields = withKept(formData, await privateDetails(teacherId));
+    } catch {
+      logEvent({ event: "profile.save", status: "read_failed" });
+      return { message: "השמירה לא הצליחה. נסה/י שוב בעוד רגע." };
+    }
+  }
+  const parsed = profileSchema.safeParse(fields);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {

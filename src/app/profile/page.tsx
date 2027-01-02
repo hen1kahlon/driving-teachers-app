@@ -13,7 +13,7 @@ export default async function ProfilePage() {
   const teacherId = data?.claims?.sub;
   if (!teacherId) redirect("/login");
 
-  const { values, schools, exists, complete } = await loadProfilePage(teacherId);
+  const { values, masks, schools, exists, complete } = await loadProfilePage(teacherId);
   if (!exists) redirect("/onboarding");
 
   return (
@@ -21,7 +21,7 @@ export default async function ProfilePage() {
       <TestBanner />
       <h1>הפרופיל שלי</h1>
       {!complete && <p className="banner" role="status">חסרים פרטים על העסק. צריך להשלים אותם כדי להמשיך.</p>}
-      <ProfileForm initial={values} schools={schools} submitLabel="שמירה" />
+      <ProfileForm initial={values} masks={masks} schools={schools} submitLabel="שמירה" />
       {complete && <Link className="btn link" href="/me">חזרה</Link>}
     </main>
   );

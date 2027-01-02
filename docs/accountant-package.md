@@ -35,3 +35,5 @@ If `RESEND_API_KEY` / `MAIL_FROM` are empty, or the zip is over 250MB, the scree
 
 ## Tests
 `tests/unit/accountant.test.ts` (periods, summary, workbook), `tests/unit/package-zip.test.ts` and `package-mail.test.ts` (pieces and several emails), `tests/db/accountant.test.ts` (RLS isolation), `tests/db/package-originals.test.ts` (the originals are byte for byte the same, also in a package of over 50MB). The last two need the local Supabase stack.
+
+במסך החבילה המייל של רואה החשבון מוסתר, ומוצג רק בלחיצה על "הצגה".

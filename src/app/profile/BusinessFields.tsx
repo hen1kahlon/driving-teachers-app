@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { BUSINESS_TYPES, countedTeachingVehicles } from "@/lib/validation";
+import { isPrivateField } from "@/lib/mask";
+import { PrivateInput } from "./PrivateFields";
 import type { ProfileValues } from "./ProfileForm";
 
 type Option = { value: string; label: string };
@@ -81,19 +83,20 @@ function Text(props: {
   autoComplete?: string;
   onChange?: (v: string) => void;
 }) {
+  const how = {
+    type: props.type ?? "text",
+    dir: props.numeric ? "ltr" : undefined,
+    inputMode: props.numeric ? "numeric" : undefined,
+    autoComplete: props.autoComplete ?? "off",
+  } as const;
   return (
     <>
       <label htmlFor={props.name}>{props.label}</label>
-      <input
-        id={props.name}
-        name={props.name}
-        type={props.type ?? "text"}
-        dir={props.numeric ? "ltr" : undefined}
-        inputMode={props.numeric ? "numeric" : undefined}
-        autoComplete={props.autoComplete ?? "off"}
-        defaultValue={props.initial}
-        onChange={(e) => props.onChange?.(e.target.value)}
-      />
+      {isPrivateField(props.name) ? (
+        <PrivateInput name={props.name} label={props.label} initial={props.initial} {...how} />
+      ) : (
+        <input id={props.name} name={props.name} defaultValue={props.initial} onChange={(e) => props.onChange?.(e.target.value)} {...how} />
+      )}
       {props.hint && <p className="muted">{props.hint}</p>}
       {props.error && <p className="error">{props.error}</p>}
     </>
