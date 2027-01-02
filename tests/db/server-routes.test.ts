@@ -108,6 +108,32 @@ describe("files and downloads", () => {
     as("anon");
     expect((await GET(req(`/videos/${ids.video}/file`), ctx(ids.video))).status).toBe(401);
   });
+  it("the original video: only A gets a link to it", async () => {
+    const { GET } = await import("@/app/videos/[id]/file/route");
+    const path = `/videos/${ids.video}/file?source=raw`;
+    as("A");
+    const location = (await GET(req(path), ctx(ids.video))).headers.get("location");
+    expect(location).toContain("/v.mp4");
+    expect(location).toContain("token=");
+    as("B");
+    expect((await GET(req(path), ctx(ids.video))).status).toBe(404);
+    as("anon");
+    expect((await GET(req(path), ctx(ids.video))).status).toBe(401);
+  });
+  it("the name of a video: only A can change it", async () => {
+    const { POST } = await import("@/app/videos/title/route");
+    const send = async (title: string) => (await POST(req("/videos/title", { method: "POST", json: { id: ids.video, title } }))).status;
+    const name = async () => (await svc.from("videos").select("title").eq("id", ids.video).single()).data?.title;
+    as("B");
+    expect(await send("של מישהו אחר")).toBe(404);
+    as("anon");
+    expect(await send("של אורח")).toBe(401);
+    expect(await name()).toBe("x");
+    as("A");
+    expect(await send("  ")).toBe(400);
+    expect(await send("חניה במקביל")).toBe(200);
+    expect(await name()).toBe("חניה במקביל");
+  });
   it("accountant package: A downloads, B and a visitor do not", async () => {
     const { GET } = await import("@/app/accountant/[id]/download/route");
     as("A");

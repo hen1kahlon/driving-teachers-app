@@ -1,6 +1,6 @@
 # עריכת סרטונים (stage 3ב)
 
-Flow: upload (3א) → worker transcribes (Hebrew, word timestamps) → the teacher sees the transcript, fixes words, picks a style (clean / colorful / minimal) and end-card details (name, city, phone; defaults from the profile) → worker renders → the teacher watches, downloads, or approves. **Nothing is published** (that is 3ג).
+Flow: upload (3א) → worker transcribes (Hebrew, word timestamps) → the teacher sees the transcript, fixes the text, picks a style (clean / colorful / minimal) and end-card details (name, city, phone; defaults from the profile) → worker renders → the teacher watches, downloads, or approves. **Nothing is published** (that is 3ג).
 
 Statuses: uploading → uploaded → transcribing → transcript_ready → render_queued → rendering → ready → approved (failed from any worker step; the teacher can retry). When the keeping time is over: expired (`videos.md`).
 
@@ -13,6 +13,15 @@ Captions: Hebrew order is set in the style and at the start of each line, lines 
 Faults the teacher can understand (`WORK_ERRORS` in `rules.ts`): no sound in the file, no speech, too long, broken length, work that stopped. When the file itself is the problem no edit button is shown, because a retry gives the same result. A fault of the transcription service gives the minutes back.
 
 Checked on 2026-12-26 with real ffmpeg, invented videos and a stand-in for the transcription service. Not checked: real Hebrew transcription.
+
+## The editing screen
+
+- The player is at the top and stays there while the text is scrolled. Before the first edit it plays the original, and after it both can be played (`/videos/<id>/file?source=raw`, a short link for the owner only).
+- The text is edited in short lines (`toLines` in `lines.ts`: a sentence, a pause or ten words). Pressing the time of a line plays it, and the line that is playing is marked.
+- Every word still has a time. `retime` keeps the times of the words that did not change, and the new words take the time of what they replaced. A line starts and ends when it did before, so fixing text never changes what is cut out of the video. The server checks this (`checkWords`) and refuses other times.
+- Everything is saved by itself, a second after the last change and when the page is left. The state is written under the player. Without reception it says so and tries again.
+- A video whose file name says nothing (`IMG_1234`, `VID-…-WA0003`) is shown by the day and hour it was uploaded (`title.ts`). The stored name does not change until the teacher gives one.
+- A video that failed shows the reason in the list and on its page, and a retry button that goes on from the step that failed with the same choices. A fault without words of its own shows a code for support. When the file is the problem there is no retry.
 
 A video that waits in the queue for more than an hour says so on its page (`waitsLong`): usually the worker is not running.
 

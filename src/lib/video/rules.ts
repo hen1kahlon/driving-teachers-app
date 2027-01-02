@@ -2,6 +2,8 @@ export const VIDEO_BUCKET = "teacher-videos";
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const STYLES = { clean: "נקי", colorful: "צבעוני", minimal: "מינימלי" } as const;
+/** The phone number on the end card. */
+export const VIDEO_PHONE = /^[0-9+\-\s]{7,20}$/;
 export const STATUS_HE = {
   uploading: "בהעלאה",
   uploaded: "הועלה, מחכה לעריכה",
@@ -41,7 +43,7 @@ export function checkVideoRequest(name: unknown, size: unknown, type: unknown):
 
 import { LIMIT_ERRORS } from "../plans/rules";
 
-/** What the teacher reads when the work on a video failed. Other codes are shown as they are, for support. */
+/** What the teacher reads when the work on a video failed. */
 const WORK_ERRORS: Record<string, string> = {
   ...LIMIT_ERRORS,
   no_speech: "לא שמענו דיבור בסרטון, ולכן אין מה לערוך. כדאי לבדוק שהמיקרופון עבד ולהעלות סרטון אחר.",
@@ -49,10 +51,21 @@ const WORK_ERRORS: Record<string, string> = {
   too_long: "הסרטון ארוך מדי לעריכה. כדאי לקצר אותו ולהעלות שוב.",
   bad_duration: "לא הצלחנו לקרוא את הקובץ. כדאי לשמור אותו כ-MP4 ולהעלות שוב.",
   interrupted: "העבודה על הסרטון נעצרה באמצע. אפשר לנסות שוב.",
+  download_failed: "לא הצלחנו לקרוא את הסרטון מהאחסון. אפשר לנסות שוב.",
+  upload_failed: "הסרטון נערך, אבל השמירה שלו נכשלה. אפשר לנסות שוב.",
+  save_failed: "הסרטון נערך, אבל השמירה שלו נכשלה. אפשר לנסות שוב.",
+  ffmpeg_failed: "תוכנת העריכה נעצרה באמצע הסרטון. אפשר לנסות שוב.",
+  ffprobe_failed: "לא הצלחנו לקרוא את הקובץ. אפשר לנסות שוב, ואם זה חוזר, לשמור אותו כ-MP4 ולהעלות מחדש.",
+  scene_failed: "ההמחשות לא נבנו. אפשר לנסות שוב, או לבטל את ההמחשות ולערוך בלעדיהן.",
 };
 /** The file itself is the problem: editing it again gives the same result, so no edit button is shown. */
 export const isFileProblem = (code: string | null) => ["no_speech", "no_audio", "too_long", "bad_duration"].includes(code ?? "");
-export const workErrorText = (code: string | null) => (code && WORK_ERRORS[code]) || `העריכה נכשלה${code ? ` (${code})` : ""}. אפשר לנסות שוב.`;
+export const workErrorText = (code: string | null) =>
+  (code && WORK_ERRORS[code]) || (code?.startsWith("transcribe_") ? "שירות התמלול לא עבד. הסרטון שמור, ואפשר לנסות שוב." : "הייתה תקלה אצלנו. הסרטון שמור, ואפשר לנסות שוב.");
+/** A code without words of its own is shown next to the reason, so that support can find the fault. */
+export const supportCode = (code: string | null) => (code && !(code in WORK_ERRORS) ? code : null);
+/** Trying again can help only when the fault is not in the file, and the file is still here. */
+export const canRetry = (v: { status: string; error_code: string | null; raw_deleted_at: string | null }) => v.status === "failed" && !v.raw_deleted_at && !isFileProblem(v.error_code);
 
 export const VIDEO_ERRORS: Record<string, string> = {
   ...LIMIT_ERRORS,

@@ -1,20 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ownedVideo } from "@/lib/video/actions";
+import { editDetails, ownedVideo } from "@/lib/video/actions";
 import { createServiceClient } from "@/lib/supabase/server";
+import { checkWords } from "@/lib/video/lines";
 
-const EDITABLE = ["transcript_ready", "ready", "failed"]; // the same as in /videos/render: the editor saves the words first
+const EDITABLE = ["transcript_ready", "ready", "failed"]; // the same as in /videos/render
 
-/** The teacher fixes words. Same number of words, same timing: only the text changes. */
+/** Saves what the teacher changed: the words, the choices for the edit, or both. The times may move inside a line, but never the cuts of the video. */
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { id?: unknown; words?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { id?: unknown; words?: unknown; details?: unknown } | null;
   const o = await ownedVideo(request, body?.id);
   if ("response" in o) return o.response;
-  const words = body?.words;
-  if (!EDITABLE.includes(o.row.status) || !o.row.transcript) return NextResponse.json({ error: "wrong_state" }, { status: 409 });
-  if (!Array.isArray(words) || words.length !== o.row.transcript.length || words.some((w) => typeof w !== "string" || w.length > 40)) {
-    return NextResponse.json({ error: "bad_words" }, { status: 400 });
+  if (!EDITABLE.includes(o.row.status)) return NextResponse.json({ error: "wrong_state" }, { status: 409 });
+  const change: Record<string, unknown> = {};
+  if (body?.words !== undefined) {
+    if (!o.row.transcript) return NextResponse.json({ error: "wrong_state" }, { status: 409 });
+    const words = checkWords(body.words, o.row.transcript, Number(o.row.duration_seconds) || Infinity);
+    if (!words) return NextResponse.json({ error: "bad_words" }, { status: 400 });
+    change.transcript = words;
   }
-  const next = o.row.transcript.map((x, i) => ({ ...x, w: (words[i] as string).trim() || x.w }));
-  const { data } = await createServiceClient().from("videos").update({ transcript: next }).eq("id", o.row.id).in("status", EDITABLE).is("raw_deleted_at", null).select("id");
+  if (body?.details !== undefined) {
+    const details = editDetails(body.details);
+    if (!details) return NextResponse.json({ error: "bad_phone" }, { status: 400 });
+    Object.assign(change, details);
+  }
+  if (!Object.keys(change).length) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  const { data } = await createServiceClient().from("videos").update(change).eq("id", o.row.id).in("status", EDITABLE).is("raw_deleted_at", null).select("id");
   return data?.length ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "wrong_state" }, { status: 409 });
 }
