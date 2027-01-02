@@ -6,8 +6,10 @@ export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/home`);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    const recovery = (data as { redirectType?: string | null } | null)?.redirectType === "recovery";
+    if (!error) return NextResponse.redirect(`${origin}${recovery ? "/login/password" : "/home"}`);
   }
+  if (request.nextUrl.searchParams.get("error_code") === "otp_expired") return NextResponse.redirect(`${origin}/login?error=expired`);
   return NextResponse.redirect(`${origin}/login?error=callback`);
 }

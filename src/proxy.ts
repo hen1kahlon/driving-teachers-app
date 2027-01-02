@@ -43,7 +43,7 @@ export async function proxy(request: NextRequest) {
   // The films need a sign-in too, but not a question to the database for every part of a film.
   if (signedIn && !path.startsWith("/lesson-films/") && path !== "/suspended" && path !== "/auth/signout") {
     // Nothing opens before the terms are signed, except what is public and the page that signs them.
-    const needsTerms = !isPublic(path) && path !== "/accept";
+    const needsTerms = !isPublic(path) && path !== "/accept" && path !== "/login/password";
     const id = data!.claims!.sub;
     const [{ data: role }, terms] = await Promise.all([
       supabase.from("user_roles").select("role, suspended_at").eq("user_id", id).maybeSingle(),
