@@ -38,6 +38,9 @@ input, select {
 textarea { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin-inline-end: 6px; }
 input[dir="ltr"] { text-align: right; }
+.auth input[dir="ltr"] { text-align: left; }
+input[aria-invalid="true"] { border-color: var(--danger); }
+button.inline { padding: 4px; border: none; background: none; color: var(--primary); font-size: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .private { display: flex; gap: 8px; align-items: center; }
 .private input { flex: 1; min-width: 0; }
 .private input:read-only { background: var(--bg); color: var(--muted); }
