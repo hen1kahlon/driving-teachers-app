@@ -102,7 +102,7 @@ describe("editing again needs the original file", () => {
     const send = async (post: (r: NextRequest) => Promise<Response>, body: unknown) => (await post(new NextRequest("http://localhost:3000/videos/x", { method: "POST", body: JSON.stringify(body) }))).status;
     const { POST: words } = await import("@/app/videos/transcript/route");
     const { POST: render } = await import("@/app/videos/render/route");
-    return [await send(words, { id: row.id, words: ["חדש"] }), await send(render, { id: row.id, style: "clean" })];
+    return [await send(words, { id: row.id, words: [{ w: "חדש", s: 0, e: 1 }] }), await send(render, { id: row.id, style: "clean" })];
   };
   const transcript = [{ w: "ישן", s: 0, e: 1 }];
 
@@ -110,6 +110,21 @@ describe("editing again needs the original file", () => {
     const row = { id: "v", status, transcript, raw_deleted_at: null };
     expect(await editAgain(row)).toEqual([200, 200]);
     expect(row).toMatchObject({ status: "render_queued", transcript: [{ w: "חדש", s: 0, e: 1 }] });
+  });
+
+  it("trying again keeps the choices of the teacher, and starts from the step that failed", async () => {
+    const { POST } = await import("@/app/videos/render/route");
+    const retry = async (row: { id: string; status: string } & Record<string, unknown>) => {
+      s.service = s.client = fakeRest([row]).db;
+      return (await POST(new NextRequest("http://localhost:3000/videos/render", { method: "POST", body: JSON.stringify({ id: row.id, retry: true }) }))).status;
+    };
+    const edited = { id: "v", status: "failed", transcript, style: "colorful", end_name: "מורה", raw_deleted_at: null, error_code: "ffmpeg_failed" };
+    expect(await retry(edited)).toBe(200);
+    expect(edited).toMatchObject({ status: "render_queued", style: "colorful", end_name: "מורה", error_code: null });
+    const first = { id: "v", status: "failed", transcript: null, raw_deleted_at: null, error_code: "transcribe_busy" };
+    expect(await retry(first)).toBe(200);
+    expect(first).toMatchObject({ status: "uploaded", error_code: null });
+    expect(await retry({ id: "v", status: "ready", transcript, raw_deleted_at: null })).toBe(409); // a finished video is not edited again by this button
   });
 
   it("an approved video, or one whose original is gone, does not change", async () => {

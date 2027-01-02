@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
-const video = { id: "v1", title: "שיעור", style: "clean", status: "ready", size_bytes: 1048576, created_at: day(-80), visuals: true, transcript: [{ w: "שלום" }], end_name: null, end_city: null, end_phone: null, error_code: null, edited_path: "t1/v1/edited.mp4", raw_expires_at: null, raw_deleted_at: null as string | null, edited_expires_at: day(3) as string | null, video_posts: [] as unknown[] };
+const video = { id: "v1", title: "שיעור", style: "clean", status: "ready", size_bytes: 1048576, created_at: day(-80), visuals: true, duration_seconds: 2, transcript: [{ w: "שלום", s: 0.5, e: 1 }], end_name: null, end_city: null, end_phone: null, error_code: null, edited_path: "t1/v1/edited.mp4", raw_expires_at: null, raw_deleted_at: null as string | null, edited_expires_at: day(3) as string | null, video_posts: [] as unknown[] };
 const list = async () => renderToStaticMarkup(await (await import("@/app/videos/page")).default());
 const one = async () => renderToStaticMarkup(await (await import("@/app/videos/[id]/page")).default({ params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) }));
 
